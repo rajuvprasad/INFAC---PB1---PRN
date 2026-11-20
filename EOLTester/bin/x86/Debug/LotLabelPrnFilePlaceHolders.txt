@@ -1,0 +1,10 @@
+﻿@PartNumber@
+@LotSerial@
+@LotNumber@
+@LotSize@
+@StartTrace@
+@EndTrace@
+@WorkDate@   (ddMMyy)
+@PrintTime@  (e.g. 03:15:22 PM)
+@ModelName@
+@EmployeeCode@

@@ -1,0 +1,63 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.4.11612.150
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EOLTester(V2)", "EOLTester\EOLTester(V2).csproj", "{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}"
+EndProject
+Project("{54435603-DBB4-11D2-8724-00A0C9A8B90C}") = "EOLInstaller", "EOLInstaller\EOLInstaller.vdproj", "{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		All|Any CPU = All|Any CPU
+		All|x64 = All|x64
+		All|x86 = All|x86
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|Any CPU.ActiveCfg = Release|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|Any CPU.Build.0 = Release|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|x64.ActiveCfg = Debug|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|x64.Build.0 = Debug|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|x86.ActiveCfg = Debug|x86
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.All|x86.Build.0 = Debug|x86
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|x64.ActiveCfg = Debug|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|x64.Build.0 = Debug|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|x86.ActiveCfg = Debug|x86
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Debug|x86.Build.0 = Debug|x86
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|x64.ActiveCfg = Release|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|x64.Build.0 = Release|x64
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|x86.ActiveCfg = Release|x86
+		{7AEAD044-CDD0-43E8-AA9E-412BC7AD8C6B}.Release|x86.Build.0 = Release|x86
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.All|Any CPU.ActiveCfg = Release
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.All|x64.ActiveCfg = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.All|x64.Build.0 = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.All|x86.ActiveCfg = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.All|x86.Build.0 = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Debug|Any CPU.ActiveCfg = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Debug|x64.ActiveCfg = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Debug|x64.Build.0 = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Debug|x86.ActiveCfg = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Debug|x86.Build.0 = Debug
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Release|Any CPU.ActiveCfg = Release
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Release|x64.ActiveCfg = Release
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Release|x64.Build.0 = Release
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Release|x86.ActiveCfg = Release
+		{52CC5434-42D0-4CF4-984F-F8EBF58DCFDA}.Release|x86.Build.0 = Release
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {E89099D5-A6E1-487F-AB6D-CB813D25F23A}
+	EndGlobalSection
+EndGlobal
