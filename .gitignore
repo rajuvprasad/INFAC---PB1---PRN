@@ -17,3 +17,6 @@ simulated_prints/
 demo/config.ini
 demo/cable.png
 demo/archive_*/
+
+# Held while the application runs
+.running

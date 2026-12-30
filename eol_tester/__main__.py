@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+import tkinter as tk
 from pathlib import Path
+from tkinter import messagebox
 
 from . import db
 from .config import Config
@@ -14,8 +16,15 @@ from .station_files import StationFiles
 
 
 def run(context: AppContext) -> None:
+    from . import single_instance
     from .ui.app import App
 
+    lock = single_instance.acquire(context.config.path.parent)
+    if lock is None:
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showwarning("EOL Tester", "The EOL Tester is already open on this computer.")
+        sys.exit(1)
     app = App(context)
     app.show_home()
     app.mainloop()
