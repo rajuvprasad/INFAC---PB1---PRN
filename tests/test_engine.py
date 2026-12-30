@@ -1,0 +1,367 @@
+import queue
+from datetime import date, datetime
+
+import pytest
+
+from eol_tester import db as database_module
+from eol_tester import engine as ev
+from eol_tester.config import Config
+from eol_tester.data.lots import Lots
+from eol_tester.data.models import Models
+from eol_tester.data.tests import TestRecords
+from eol_tester.domain import LotSettings, Model, SensorLabel, Spec
+from eol_tester.hardware.rig import RigError
+from eol_tester.printing import PrintError
+from eol_tester.session import SessionError, build_engine
+from eol_tester.station_files import StationFiles
+
+FAST = ev.Timings(
+    load_poll=0.002, plc_poll=0.004, ng_hold=0.01, scan_start=0.3, scan_finish=0.3, alert_pulse=0.05
+)
+STATUS = "M0001,M0002,M0003,M0004,M0005,M0006,M0007,M0008,M0009,M000A,M000B"
+PROGRAM, MACHINE_ON, MISMATCH, NO_SCAN = 0x100, 0x200, 0x300, 0x301
+PART = "CBL-1"
+
+
+class FakeRig:
+    def __init__(self):
+        self.coils = {0x0B: True}  # camera on
+        self.inputs = {}
+        self.writes = []
+        self.load = 0.0
+        self.dead = False
+        self.closed = False
+
+    def open(self, callbacks):
+        self.callbacks = callbacks
+
+    def request_loads(self, devices):
+        for device in devices:
+            self.callbacks.on_load(device, self.load)
+
+    def read_coils(self, addresses):
+        if self.dead:
+            raise RigError("PLC: no answer")
+        return [self.coils.get(address, False) for address in addresses]
+
+    def read_inputs(self, addresses):
+        return [self.inputs.get(address, False) for address in addresses]
+
+    def write_coil(self, address, on):
+        self.writes.append((address, on))
+
+    def close(self):
+        self.closed = True
+
+
+class Paper:
+    def __init__(self):
+        self.printed = []
+        self.fail_on = None
+
+    def send(self, printer_name, data):
+        if self.fail_on and self.fail_on in data.decode():
+            raise PrintError("offline")
+        self.printed.append((printer_name, data.decode()))
+
+    def texts(self, prefix):
+        return [text for _, text in self.printed if text.startswith(prefix)]
+
+
+class Session:
+    """Drives an engine the way an operator and a cable would."""
+
+    def __init__(self, db, folder, now):
+        self.db = db
+        self.now = now
+        self.rig = FakeRig()
+        self.paper = Paper()
+        self.events = queue.Queue()
+        self.seen = []
+        self.engine, self.setup = build_engine(
+            config=Config(path=folder / "config.ini", machine_id="PB1"),
+            database=db,
+            files=StationFiles(folder),
+            rig=self.rig,
+            printer=self.paper,
+            alc_code="A1",
+            employee_code="1234",
+            emit=self.events.put,
+            clock=lambda: self.now,
+            timings=FAST,
+        )
+
+    def wait(self, kind, **expected):
+        while True:
+            event = self.events.get(timeout=5)
+            self.seen.append(event)
+            if isinstance(event, kind) and all(getattr(event, k) == v for k, v in expected.items()):
+                return event
+
+    def measure(self, load, *lengths):
+        """Pull to a load, let go, then report the lengths."""
+        self.rig.load = load
+        self._let_polls_pass()
+        self.rig.load = 0.0
+        self._let_polls_pass()
+        self.rig.callbacks.on_lengths(list(lengths))
+
+    @staticmethod
+    def _let_polls_pass():
+        import time
+
+        time.sleep(0.03)
+
+    def start_production(self):
+        self.engine.start()
+        self.measure(99.0, 0.0, 0.0)
+        self.wait(ev.Prompt)
+        self.engine.acknowledge()
+        self.wait(ev.ReadyForCable)
+
+    def good_cable(self, scan="match"):
+        self.measure(15.0, 0.1, -0.1)
+        self.wait(ev.ScanWindow, is_open=True)
+        if scan == "match":
+            scan = self.paper.texts("CABLE")[-1].split("|")[1] + "|extra"
+        if scan:
+            self.engine.submit_scan(scan)
+        result = self.wait(ev.ScanRecorded).result
+        self.wait(ev.ReadyForCable)
+        return result
+
+    def rows(self):
+        return self.db.query("SELECT * FROM TBL_TEST_DATA ORDER BY ID")
+
+
+@pytest.fixture
+def station(db, tmp_path):
+    files = {
+        "InputSensors.txt": "X0400,X0401",
+        "ProcessStatus.txt": STATUS,
+        "MachineOnPLCCoilAddress.txt": "M0200",
+        "AlertOnPLCCoilAddress.txt": "M0300",
+        "AlertOnNoLabelScan.txt": "M0301",
+        "EOL_LOG_BOOK_STARTING_ENTRY.prn": "START|@partNumber@|@ddMMyy@",
+        "EOL_LOG_BOOK_ENDING_ENTRY.prn": "END|@partNumber@|@HH:mm:ss@",
+        "cable.prn": "CABLE|@traceabilityCode@|@L1MaxValue@|@P01Value@",
+        "lot.prn": "LOT|@LotNumber@|@LotSize@|@StartTrace@|@EndTrace@|@WorkDate@",
+    }
+    for name, text in files.items():
+        (tmp_path / name).write_text(text)
+    models = Models(db)
+    models.add(
+        Model(
+            PART, "Shift", "A1", "M0100", "cable.prn",
+            specs=[
+                Spec("L1", "Pull", "kgf", 0, 30, 10, 20),
+                Spec("P1", "Conduit", "mm", -1, 1, -0.5, 0.5),
+                Spec("P2", "Inner", "mm", -1, 1, -0.5, 0.5),
+            ],
+            sensors=[SensorLabel("L0", "", ""), SensorLabel("L1", "ON", "OFF")],
+        ),
+        "E1",
+    )  # fmt: skip
+    models.save_lot_settings(PART, LotSettings("lot.prn", 2))
+    return tmp_path
+
+
+@pytest.fixture
+def session(db, station):
+    session = Session(db, station, datetime(2026, 3, 5, 10, 0, 0))
+    yield session
+    session.engine.stop()
+
+
+def test_production_waits_for_a_rejected_ng_cable(session):
+    session.engine.start()
+    assert session.rig.writes[:2] == [(PROGRAM, True), (MACHINE_ON, True)]
+
+    session.measure(15.0, 0.0, 0.0)  # a good cable does not prove anything
+    session.wait(ev.Message, text="NG validation NOT OK, please repeat the NG validation")
+    session.wait(ev.ReadyForCable)
+    assert not session.engine.production_started
+
+    session.measure(5.0, 0.0, 0.0)
+    session.wait(ev.Prompt)
+    session.engine.acknowledge()
+    session.wait(ev.ReadyForCable)
+    assert session.engine.production_started
+    assert session.paper.printed == [("EOL_LABEL_PRNTR", f"START|{PART}|050326")]
+    assert session.rows() == [], "validation cables are not production data"
+
+
+def test_a_good_cable_is_saved_labelled_scanned_and_counted(session):
+    session.start_production()
+    assert session.good_cable() == "OK"
+    row = session.rows()[0]
+    assert (row["L1"], row["P1"], row["P2"]) == (15.0, 0.1, -0.1), "the peak load is kept"
+    assert row["TD_TRACEABILITY_CODE"] == "260305I1G1A0000001"
+    assert (row["TD_OVERALL_STATUS"], row["TD_BARCODE_SCAN_RESULT"]) == ("OK", "OK")
+    assert session.paper.texts("CABLE") == ["CABLE|260305I1G1A0000001|15.0|+0.10"]
+    lot = [e for e in session.seen if isinstance(e, ev.LotChanged)][-1].progress
+    assert (lot.count, lot.size, lot.total_today) == (1, 2, 1)
+
+
+def test_loads_do_not_leak_into_the_next_cable(session):
+    session.start_production()
+    session.good_cable()
+    session.measure(3.0, 0.0, 0.0)
+    session.wait(ev.CableSaved, ok=False)
+    assert session.rows()[1]["L1"] == 3.0
+
+
+@pytest.mark.parametrize(
+    "load, lengths",
+    [(25.0, (0, 0)), (9.9, (0, 0)), (15.0, (0.51, 0)), (15.0, (0, float("nan"))), (15.0, (0,))],
+)
+def test_out_of_limits_unreadable_or_missing_values_are_ng(session, load, lengths):
+    session.start_production()
+    session.measure(load, *lengths)
+    assert session.wait(ev.Judged).ok is False
+    session.wait(ev.ReadyForCable)
+    row = session.rows()[0]
+    assert (row["TD_OVERALL_STATUS"], row["TD_TRACEABILITY_CODE"]) == ("NG", None)
+    assert session.paper.texts("CABLE") == []
+
+
+def test_limits_are_inclusive(session):
+    session.start_production()
+    session.measure(20.0, 0.5, -0.5)
+    assert session.wait(ev.Judged).ok is True
+
+
+def test_a_wrong_scan_pulses_the_mismatch_alert(session):
+    session.start_production()
+    assert session.good_cable(scan="something else") == "NG"
+    session._let_polls_pass(), session._let_polls_pass(), session._let_polls_pass()
+    assert [w for w in session.rig.writes if w[0] == MISMATCH] == [(MISMATCH, True), (MISMATCH, False)]
+
+
+def test_a_missing_scan_is_recorded_and_alerts(session):
+    session.start_production()
+    assert session.good_cable(scan=None) == "***"
+    assert (NO_SCAN, True) in session.rig.writes
+    assert session.rows()[0]["TD_BARCODE_SCAN_RESULT"] == "***"
+
+
+def test_full_and_partial_lots(session):
+    session.start_production()
+    for _ in range(3):
+        session.good_cable()
+    session.engine.stop()
+    session.engine.print_ending_label()
+    assert session.engine.close() == []
+    assert session.paper.texts("LOT") == [
+        "LOT|1|2|260305I1G1A0000001|260305I1G1A0000002|050326",
+        "LOT|2|1|260305I1G1A0000003|260305I1G1A0000003|050326",
+    ]
+    assert session.paper.texts("END") == [f"END|{PART}|10:00:00"]
+    assert session.rig.writes[-1] == (PROGRAM, False)
+    assert session.rig.closed
+
+
+def test_midnight_closes_the_lot_and_restarts_the_serial(session, db):
+    session.start_production()
+    session.good_cable()
+    session.now = datetime(2026, 3, 6, 0, 5)
+    session.good_cable()
+    assert session.paper.texts("LOT") == ["LOT|1|1|260305I1G1A0000001|260305I1G1A0000001|050326"]
+    assert session.rows()[1]["TD_TRACEABILITY_CODE"] == "260306I1G1A0000001"
+    session.engine.stop()
+    session.engine.close()
+    assert [lot.number for lot in Lots(db).for_part(PART, date(2026, 3, 6))] == [1]
+
+
+def test_a_cable_that_cannot_be_saved_is_not_labelled_or_counted(session, monkeypatch):
+    session.start_production()
+
+    def fail(self, **_):
+        raise database_module.Error("server has gone away")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(TestRecords, "save_ok", fail)
+        session.measure(15.0, 0.0, 0.0)
+        assert "test it again" in session.wait(ev.Alert).text
+        session.wait(ev.ReadyForCable)
+    assert session.paper.texts("CABLE") == []
+    session.good_cable()
+    assert [row["TD_LOT_NUMBER"] for row in session.rows()] == ["0000001"]
+    lot = [e for e in session.seen if isinstance(e, ev.LotChanged)][-1].progress
+    assert lot.total_today == 1
+
+
+def test_printer_failures_are_reported(session, db):
+    session.start_production()
+    session.paper.fail_on = "LOT"
+    session.good_cable()
+    session.good_cable()
+    alert = next(e for e in session.seen if isinstance(e, ev.Alert))
+    assert alert.title == "Lot label not printed"
+    assert [lot.is_printed for lot in Lots(db).for_part(PART, date(2026, 3, 5))] == [False]
+
+    session.paper.fail_on = "CABLE"
+    session.measure(15.0, 0.0, 0.0)
+    assert session.wait(ev.Alert).title == "Label not printed"
+
+
+@pytest.mark.parametrize(
+    "coils, expected",
+    [({9: True}, "PASS"), ({10: True}, "NG"), ({0x0B: False}, "OFF"), ({}, None)],
+)
+def test_camera_result_is_recorded(session, coils, expected):
+    session.rig.coils.update(coils)
+    session.start_production()
+    session._let_polls_pass()
+    session.good_cable()
+    assert session.rows()[0]["CAM1"] == expected
+
+
+def test_sensor_and_plc_state_reach_the_screen(session):
+    session.rig.inputs[0x401] = True
+    session.rig.coils[0x02] = True
+    session.engine.start()
+    status = session.wait(ev.MachineStatus)
+    assert status.sensors == {"L1": True}, "only labels in use are read"
+    assert status.coils["home"] and not status.coils["auto"]
+
+
+def test_a_lost_plc_is_reported_once_and_recovers(session):
+    session.engine.start()
+    session.wait(ev.MachineStatus)
+    session.rig.dead = True
+    assert session.wait(ev.RigFault).text == "PLC: no answer"
+    session._let_polls_pass()
+    session.rig.dead = False
+    assert session.wait(ev.RigFault).text == ""
+
+
+def test_stopping_during_a_scan_still_counts_the_saved_cable(session, db):
+    session.start_production()
+    session.measure(15.0, 0.0, 0.0)
+    session.wait(ev.ScanWindow, is_open=True)
+    session.engine.stop()
+    session.engine.close()
+    assert len(session.rows()) == 1
+    assert [lot.size for lot in Lots(db).for_part(PART, date(2026, 3, 5))] == [1]
+
+
+def test_setup_problems_are_explained(db, station):
+    def build():
+        Session(db, station, datetime(2026, 3, 5))
+
+    (station / "lot.prn").unlink()
+    with pytest.raises(SessionError, match="lot.prn was not found"):
+        build()
+    (station / "MachineOnPLCCoilAddress.txt").write_text("")
+    with pytest.raises(SessionError, match="MachineOnPLCCoilAddress.txt is missing or empty"):
+        build()
+    db.execute("DELETE FROM TBL_LOT_LABEL_SETTINGS")
+    with pytest.raises(SessionError, match="no lot label settings"):
+        build()
+    db.execute("DELETE FROM TBL_MODEL_SPECIFICATION")
+    with pytest.raises(SessionError, match="no specifications"):
+        build()
+    db.execute("UPDATE TBL_MODEL_MASTER SET MM_STATUS = FALSE")
+    with pytest.raises(SessionError, match="No part has the ALC code"):
+        build()
