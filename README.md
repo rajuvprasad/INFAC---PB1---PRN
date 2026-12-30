@@ -11,7 +11,7 @@ Written in Python with tkinter. The earlier C# / Access version is on the
 ## Try it without hardware
 
 ```
-python -m eol_tester demo
+python main.py demo
 ```
 
 This opens the full application with a simulated machine, sample parts and its own database
@@ -50,7 +50,7 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 
    ```
    python db.py
-   python -m eol_tester create-admin
+   python main.py create-admin
    ```
 
    To take over the data of the C# application, run the [import](#importing-the-access-data) right
@@ -58,7 +58,7 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 
 5. Fill in the [station files](#station-files).
 
-6. Start with `python -m eol_tester`. In **Admin**, set the machine ID and both archive folders;
+6. Start with `python main.py`. In **Admin**, set the machine ID and both archive folders;
    testing stays locked until then. Set the ports in **Port settings**, the parts in **Model
    settings**, and the lot size of each part in **Lot labels**.
 
@@ -101,7 +101,7 @@ On a Windows PC that has the Microsoft Access Database Engine:
 ```
 pip install pyodbc
 python db.py
-python -m eol_tester import-access C:\path\to\eol.accdb
+python main.py import-access C:\path\to\eol.accdb
 ```
 
 It asks for the password of the Access file. Employees keep their passwords. The import only works
