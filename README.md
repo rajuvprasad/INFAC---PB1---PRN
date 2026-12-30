@@ -121,7 +121,12 @@ correctly.
 4. A good cable is stored, gets a trace code and a printed label, and waits for the label to be
    scanned. The scan is recorded as `OK`, `NG` (wrong label) or `***` (not scanned).
 5. When the lot size is reached, a lot label is printed. Leaving the screen, or midnight, closes a partial lot.
-6. On leaving, the log book end label is printed.
+6. **Next model** ends the work on a part: a known bad cable must be rejected once more, then the partial
+   lot is closed, the log book end label is printed, and the next employee code and ALC code can be entered.
+   Leaving the screen also closes the lot and prints the end label, without that last check.
+
+The [user manual](eol_tester/assets/manual.md) explains this for operators. The application shows it under
+**User manual**.
 
 ## Old records
 

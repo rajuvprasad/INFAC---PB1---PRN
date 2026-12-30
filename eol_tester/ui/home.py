@@ -25,13 +25,14 @@ class HomeScreen(Screen):
                 ("Model settings", self._open_model_settings, True),
                 ("Port settings", self._open_ports, True),
                 ("Admin", self._open_admin, False),
+                ("User manual", self._open_manual, False),
                 ("Support", self._show_support, False),
                 ("Exit", self.app.close, False),
             )
         ):
             style = "Primary.TButton" if text == "Test" else "TButton"
-            tile = ttk.Button(tiles, text=text, command=command, style=style, padding=(20, 16))
-            tile.grid(row=0, column=column, padx=5)
+            tile = ttk.Button(tiles, text=text, command=command, style=style, padding=(14, 16))
+            tile.grid(row=0, column=column, padx=4)
             if needs_setup and not ready:
                 tile.state(["disabled"])
         if not ready:
@@ -119,6 +120,11 @@ class HomeScreen(Screen):
         from .admin import AdminScreen
 
         self.app.show(AdminScreen)
+
+    def _open_manual(self) -> None:
+        from .manual import ManualScreen
+
+        self.app.show(ManualScreen)
 
     def _show_support(self) -> None:
         window = tk.Toplevel(self)

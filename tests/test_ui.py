@@ -17,7 +17,7 @@ from eol_tester.hardware.rig import RigError
 from eol_tester.hardware.simulator import SimulatedRig
 from eol_tester.printing import FolderPrinter
 from eol_tester.station_files import StationFiles
-from eol_tester.ui import admin, home, model_settings, work_data
+from eol_tester.ui import admin, home, manual, model_settings, work_data
 from eol_tester.ui.app import App
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import ScanEntry
@@ -267,3 +267,18 @@ def test_choosing_a_part_shows_and_locks_its_status(app):
         screen._show_part_status()
         assert screen._status.get() == status
         assert screen._status.instate(["disabled"]) == locked
+
+
+def test_the_manual_is_shown_without_leftover_markup(app):
+    app.show(manual.ManualScreen)
+    screen = app._screen
+    text = screen._text.get("1.0", "end")
+    assert "**" not in text.replace("***", "") and "\\" not in text and "![" not in text and "\n#" not in text
+    assert len(screen._pictures) == 1
+    entries = screen._contents.get_children()
+    assert len(entries) == len(screen._sections) == manual.MANUAL.read_text(encoding="utf-8").count("\n## ")
+    for entry, position in zip(entries, screen._sections):
+        assert screen._text.get(position, f"{position} lineend") == screen._contents.item(entry, "text")
+    screen._contents.selection_set(entries[5])
+    app.update()
+    assert screen._text.index("@0,0") == screen._sections[5]
