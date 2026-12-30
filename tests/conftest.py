@@ -13,7 +13,8 @@ import pytest
 from eol_tester.config import DatabaseConfig
 from eol_tester.db import Database
 
-TEST_DATABASE = "eol_tester_pytest"
+# The process id keeps test runs in parallel apart.
+TEST_DATABASE = f"eol_tester_pytest_{os.getpid()}"
 
 
 @pytest.fixture(scope="session")
