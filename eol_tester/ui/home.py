@@ -53,7 +53,7 @@ class HomeScreen(Screen):
                 "Database",
                 f"Cannot reach the MySQL database.\n\n{error}\n\n"
                 f"Check the [database] section of {self.context.config.path}.\n"
-                "On a new installation, run: python -m eol_tester init-db",
+                "On a new installation, run: python db.py",
                 parent=self,
             )
             return

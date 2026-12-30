@@ -49,12 +49,12 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 4. Create the tables and the first login:
 
    ```
-   python -m eol_tester init-db
+   python db.py
    python -m eol_tester create-admin
    ```
 
    To take over the data of the C# application, run the [import](#importing-the-access-data) right
-   after `init-db`. It brings the old employees, so `create-admin` is not needed.
+   after `db.py`. It brings the old employees, so `create-admin` is not needed.
 
 5. Fill in the [station files](#station-files).
 
@@ -100,7 +100,7 @@ On a Windows PC that has the Microsoft Access Database Engine:
 
 ```
 pip install pyodbc
-python -m eol_tester init-db
+python db.py
 python -m eol_tester import-access C:\path\to\eol.accdb
 ```
 
