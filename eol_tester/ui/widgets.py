@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import calendar
+import io
 import time
 import tkinter as tk
 from dataclasses import dataclass
 from datetime import date, timedelta
 from tkinter import font, ttk
 from typing import Any, Callable, Iterable
+
+from PIL import Image
 
 from . import theme
 
@@ -279,6 +282,13 @@ class DateField(ttk.Frame):
                 if self._latest and day > self._latest:
                     button.state(["disabled"])
                 button.grid(row=row + 2, column=column, padx=1, pady=1)
+
+
+def photo(master: tk.Misc, image: Image.Image) -> tk.PhotoImage:
+    """Hand a Pillow image to Tk as PNG data. Unlike ImageTk, this works with every Python build."""
+    data = io.BytesIO()
+    image.save(data, "PNG", compress_level=1)
+    return tk.PhotoImage(master=master, data=data.getvalue())
 
 
 def labelled(parent: tk.Misc, text: str, row: int, column: int = 0) -> None:

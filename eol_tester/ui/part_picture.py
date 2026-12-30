@@ -7,10 +7,11 @@ import tkinter as tk
 from tkinter import font
 from typing import Callable
 
-from PIL import Image, ImageTk
+from PIL import Image
 
 from ..domain import SensorLabel
 from . import theme
+from .widgets import photo
 
 # Label positions are stored in the coordinates of the C# screens, where the
 # picture was 1047 x 352 pixels and started at (7, 58).
@@ -33,7 +34,7 @@ class PartPicture(tk.Canvas):
             highlightbackground=theme.LINE, width=520, height=180,
         )  # fmt: skip
         self._image: Image.Image | None = None
-        self._photo: ImageTk.PhotoImage | None = None
+        self._photo: tk.PhotoImage | None = None
         self._note = ""
         self._labels: dict[str, tuple[SensorLabel, str, str]] = {}
         self._on_move = on_move
@@ -81,7 +82,7 @@ class PartPicture(tk.Canvas):
         if self._image:
             fit = min(1, WIDTH / self._image.width, HEIGHT / self._image.height) * scale
             size = max(1, round(self._image.width * fit)), max(1, round(self._image.height * fit))
-            self._photo = ImageTk.PhotoImage(self._image.resize(size), master=self)
+            self._photo = photo(self, self._image.resize(size))
             self.create_image(*middle, image=self._photo)
         elif self._note:
             self.create_text(*middle, text=self._note, fill=theme.MUTED, width=self.winfo_width() - 40)

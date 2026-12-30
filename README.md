@@ -137,7 +137,8 @@ pip install -r requirements-dev.txt
 EOL_TEST_DB=user:password@127.0.0.1:3306 pytest
 ```
 
-The database tests create and drop their own database and are skipped without `EOL_TEST_DB`. The
+The database tests create and drop their own database, so that user must be allowed to do so. They are
+skipped without `EOL_TEST_DB`. The
 screen tests open real windows and are skipped without a display.
 
 | Path | Content |

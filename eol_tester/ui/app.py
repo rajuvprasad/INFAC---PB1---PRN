@@ -7,21 +7,22 @@ import traceback
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from PIL import Image, ImageTk
+from PIL import Image
 
 from .. import db
 from ..context import AppContext
 from . import theme
+from .widgets import photo
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 FOOTER = "Powered by: IRACRAT TECHNOLOGIES. Contact: INFO@IRACRAT.COM, (+91) 99623 44614."
 
 
-def load_image(name: str, width: int, height: int) -> ImageTk.PhotoImage:
+def load_image(master: tk.Misc, name: str, width: int, height: int) -> tk.PhotoImage:
     with Image.open(ASSETS / name) as image:
         image = image.convert("RGBA")
         image.thumbnail((width, height))
-        return ImageTk.PhotoImage(image)
+        return photo(master, image)
 
 
 class Screen(ttk.Frame):
@@ -56,7 +57,7 @@ class App(tk.Tk):
         header = ttk.Frame(self, style="Header.TFrame", padding=(14, 6))
         header.pack(fill="x")
         header.columnconfigure(1, weight=1)
-        self._logo = load_image("logo.png", 120, 44)
+        self._logo = load_image(self, "logo.png", 120, 44)
         ttk.Label(header, image=self._logo, style="Header.TLabel").grid(row=0, column=0)
         self._title = ttk.Label(header, style="Header.TLabel", anchor="center")
         self._title.grid(row=0, column=1, sticky="ew")

@@ -39,7 +39,7 @@ class HomeScreen(Screen):
                 text="Set the machine ID and both archive folders in Admin to unlock testing.",
                 style="Bold.TLabel",
             ).pack(pady=(0, 10))
-        self._picture = load_image("welcome.jpg", 1000, 540)
+        self._picture = load_image(self, "welcome.jpg", 1000, 540)
         ttk.Label(self, image=self._picture).pack(expand=True)
 
     def on_show(self) -> None:
@@ -124,5 +124,5 @@ class HomeScreen(Screen):
         window.title("Support")
         window.transient(self.app)
         window.resizable(False, False)
-        window.picture = load_image("support.jpg", 574, 290)
+        window.picture = load_image(window, "support.jpg", 574, 290)
         ttk.Label(window, image=window.picture).pack(padx=16, pady=16)
