@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Station-specific: holds the database password
+config.ini
+
+# Written by the simulator instead of printing
+simulated_prints/
+
+.DS_Store
+.vs/
