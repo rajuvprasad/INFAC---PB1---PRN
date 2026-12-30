@@ -13,7 +13,7 @@ from .widgets import Column, DateField, Table, labelled
 
 ALL = "ALL"
 RETENTION_DAYS = ("60", "90", "120")
-WIDE = {"TD_TRACEABILITY_CODE": 160, "TD_DATETIME": 150, "TD_PART_NUMBER": 120}
+WIDE = {"TD_TRACEABILITY_CODE": 160, "TD_DATETIME": 165, "TD_PART_NUMBER": 120}
 
 
 class WorkDataScreen(Screen):

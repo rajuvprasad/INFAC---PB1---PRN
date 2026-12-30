@@ -1,0 +1,202 @@
+"""Drives the real windows with the simulated machine. Skipped where there is no display."""
+
+import time
+import tkinter as tk
+from datetime import date
+from tkinter import messagebox
+
+import pytest
+
+from eol_tester import demo
+from eol_tester.config import Config
+from eol_tester.context import AppContext
+from eol_tester.data.employees import Employee
+from eol_tester.data.tests import SCAN_NG, SCAN_OK
+from eol_tester.engine import ReadyForCable
+from eol_tester.hardware.rig import RigError
+from eol_tester.hardware.simulator import SimulatedRig
+from eol_tester.printing import FolderPrinter
+from eol_tester.station_files import StationFiles
+from eol_tester.ui import admin, home, model_settings
+from eol_tester.ui.app import App
+from eol_tester.ui.test_console import TestScreen
+from eol_tester.ui.widgets import ScanEntry
+
+
+@pytest.fixture
+def dialogs(monkeypatch):
+    """Answer every message box and remember its text."""
+    shown = []
+    for name in ("showinfo", "showwarning", "showerror", "askokcancel", "askyesno"):
+        monkeypatch.setattr(messagebox, name, lambda title, text="", **_: shown.append(f"{title}: {text}") or True)
+    monkeypatch.setattr(messagebox, "askretrycancel", lambda *_, **__: False)
+    return shown
+
+
+@pytest.fixture
+def app(db, dialogs, tmp_path, monkeypatch):
+    monkeypatch.setattr(demo, "DEMO_DIR", tmp_path)
+    monkeypatch.setattr(home.HomeScreen, "_start_checks_done", True)
+    config = Config(path=tmp_path / "config.ini", machine_id="PB1")
+    for number in (1, 2):
+        folder = tmp_path / f"archive_{number}"
+        folder.mkdir()
+        setattr(config, f"archive_folder_{number}", str(folder))
+    files = StationFiles(demo.PROJECT_DIR / "demo" / "station_files")
+    context = AppContext(
+        config, files, db, FolderPrinter(tmp_path / "prints"),
+        create_rig=lambda: SimulatedRig(files.process_status(), speed=0.3), simulated=True,
+    )  # fmt: skip
+    demo._seed(context)
+    try:
+        window = App(context)
+    except tk.TclError as error:
+        pytest.skip(f"no display: {error}")
+    monkeypatch.setattr(window, "report_callback_exception", _fail)
+    yield window
+    window.destroy()
+
+
+def _fail(kind, error, trace):
+    raise error
+
+
+def wait_until(app, condition, seconds=8):
+    end = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < end, "the screen did not react in time"
+        app.update()
+        time.sleep(0.005)
+
+
+def start_session(app):
+    app.show(TestScreen)
+    screen = app._screen
+    screen.ready_count = 0
+    handle = screen._handle
+
+    def count(event):
+        handle(event)
+        screen.ready_count += isinstance(event, ReadyForCable)
+
+    screen._handle = count
+    screen._check_employee("1234")
+    screen._employee.text.set("1234")
+    screen._start_session("A1")
+    return screen
+
+
+def test_a_whole_session(app, dialogs, tmp_path):
+    screen = start_session(app)
+    cables = (  # good, what is scanned
+        (False, None),
+        (True, SCAN_OK),
+        (False, None),
+        (True, SCAN_NG),
+        (True, SCAN_OK),
+        (True, SCAN_OK),
+    )
+    for number, (good, scan) in enumerate(cables, start=1):
+        screen._simulate(good)
+        if good:
+            wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+            screen._simulate_scan(screen._last_trace_code if scan == SCAN_OK else "WRONG")
+        wait_until(app, lambda n=number: screen.ready_count >= n)
+
+    assert "Scan OK 3     Scan NG 1" in screen._counts.cget("text")
+    assert screen._lot_count.cget("text") == "1 / 3"
+    app.show_home()
+    assert isinstance(app._screen, home.HomeScreen)
+    lots = app.context.lots.for_part("CBL-1001", date.today())
+    assert [(lot.size, lot.is_printed) for lot in lots] == [(3, True), (1, True)]
+    # log book start and end, four cable labels, two lot labels
+    assert len(list((tmp_path / "prints").iterdir())) == 8
+    assert any("starting label" in text for text in dialogs)
+    assert any("ending label" in text for text in dialogs)
+
+
+@pytest.fixture
+def scans(app):
+    received = []
+    entry = ScanEntry(app.content, received.append, lambda: received.append("started"))
+    entry.pack()
+    entry.open()
+    return entry, received
+
+
+def test_scanner_without_enter_is_submitted_when_it_stops(app, scans):
+    entry, received = scans
+    for character in "T123":
+        entry.insert("end", character)
+    wait_until(app, lambda: len(received) == 2, seconds=2)
+    assert received == ["started", "T123"]
+
+
+def test_text_arriving_in_one_piece_is_submitted(app, scans):
+    entry, received = scans
+    entry.insert("end", "T123")
+    wait_until(app, lambda: len(received) == 2, seconds=2)
+    assert received == ["started", "T123"]
+
+
+def test_typing_by_hand_waits_for_enter(app, scans):
+    entry, received = scans
+    for character in "123":
+        entry.insert("end", character)
+        end = time.monotonic() + 0.2
+        while time.monotonic() < end:
+            app.update()
+    assert received == ["started"]
+    entry.submit()
+    assert received == ["started", "123"]
+
+
+def test_unknown_employee_and_alc_code_are_refused(app):
+    app.show(TestScreen)
+    screen = app._screen
+    screen._check_employee("0000")
+    assert "NOT AUTHORIZED" in screen._alert_text.cget("text")
+    screen._check_employee("1234")
+    screen._start_session("NOPE")
+    assert screen._engine is None
+    assert "Cannot start" in screen._alert_text.cget("text")
+    assert not screen._alc.instate(["disabled"])  # ready for another try
+
+
+def test_unreachable_machine_is_reported(app):
+    def broken():
+        raise RigError("PLC: cannot open COM1")
+
+    app.context.create_rig = broken
+    screen = start_session(app)
+    assert "cannot open COM1" in screen._alert_text.cget("text")
+    app.show_home()
+
+
+def test_editing_a_part_keeps_its_labels_and_limits(app, monkeypatch):
+    monkeypatch.setattr(model_settings, "ask_login", lambda *_: "demo")
+    app.show(model_settings.ModelSettingsScreen)
+    screen = app._screen
+    before = app.context.models.by_part_number("CBL-1001")
+    screen._edit(before)
+    assert screen._entries["part_number"].instate(["disabled"])
+    screen._entries["model_name"].delete(0, "end")
+    screen._entries["model_name"].insert(0, "Renamed")
+    screen._save()
+    after = app.context.models.by_part_number("CBL-1001")
+    assert after.model_name == "Renamed"
+    assert after.specs == before.specs
+    assert [s for s in after.sensors if s.is_used] == [s for s in before.sensors if s.is_used]
+
+
+def test_editing_an_employee_without_a_password_keeps_it(app, dialogs, monkeypatch):
+    monkeypatch.setattr(admin, "ask_login", lambda *_: "demo")
+    app.show(admin.AdminScreen)
+    screen = app._screen
+    screen._edit(screen._people[0])
+    screen._delete()
+    assert "last employee" in dialogs[-1]
+    screen._fields["department"].insert(0, "Quality")
+    screen._save()
+    assert app.context.employees.active() == [Employee("demo", "Demo user", department="Quality")]
+    assert app.context.employees.check_password("demo", "demo")

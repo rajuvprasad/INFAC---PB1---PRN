@@ -7,7 +7,7 @@ import time
 import tkinter as tk
 from dataclasses import dataclass
 from datetime import date, timedelta
-from tkinter import ttk
+from tkinter import font, ttk
 from typing import Any, Callable, Iterable
 
 from . import theme
@@ -44,10 +44,16 @@ class Table(ttk.Frame):
             style=style,
             selectmode="browse",
         )
+        heading_font = font.nametofont("EolBold", self)
+        self._widths = {c.key: max(c.width, heading_font.measure(c.title) + 16) for c in columns}
         for column in columns:
             self.tree.heading(column.key, text=column.title)
             self.tree.column(
-                column.key, width=column.width, minwidth=40, anchor=column.anchor, stretch=True
+                column.key,
+                width=self._widths[column.key],
+                minwidth=40,
+                anchor=column.anchor,
+                stretch=not horizontal,
             )
         bar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
@@ -90,12 +96,13 @@ class Table(ttk.Frame):
 
     def show_columns(self, keys: Iterable[str]) -> None:
         wanted = set(keys)
-        shown = [c for c in self.columns if c.key in wanted]
-        self.tree.configure(displaycolumns=[c.key for c in shown])
+        shown = [c.key for c in self.columns if c.key in wanted]
+        self.tree.configure(displaycolumns=shown)
         # Tk does not share out the freed space by itself.
-        room = max(self.tree.winfo_width() - 4, sum(c.width for c in shown))
-        for column in shown:
-            self.tree.column(column.key, width=room * column.width // sum(c.width for c in shown))
+        needed = sum(self._widths[key] for key in shown)
+        room = max(self.tree.winfo_width() - 4, needed)
+        for key in shown:
+            self.tree.column(key, width=room * self._widths[key] // needed)
 
     def clear_selection(self) -> None:
         self.tree.selection_remove(*self.tree.selection())
@@ -142,9 +149,10 @@ class ScanEntry(ttk.Entry):
         self._submit_after_ms = submit_after_ms
         self._idle_timer: str | None = None
         self._limit_timer: str | None = None
+        self._receiving = False
         self._first = self._last = 0.0
         self.text.trace_add("write", lambda *_: self._changed())
-        self.bind("<Return>", lambda _: self._submit())
+        self.bind("<Return>", lambda _: self.submit())
         self.bind("<Destroy>", lambda _: self._cancel_timers())
 
     def open(self) -> None:
@@ -166,15 +174,19 @@ class ScanEntry(ttk.Entry):
         self.text.set("")
 
     def _changed(self) -> None:
+        if not self.text.get():
+            self._receiving = False
+            self._cancel_timers()
         if not self.text.get() or self.instate(["disabled"]):
             return
         self._last = time.monotonic()
-        if len(self.text.get()) == 1:
+        if not self._receiving:
+            self._receiving = True
             self._first = self._last
             if self._on_first_key:
                 self._on_first_key()
             if self._submit_after_ms:
-                self._limit_timer = self.after(self._submit_after_ms, self._submit)
+                self._limit_timer = self.after(self._submit_after_ms, self.submit)
         if self._idle_timer:
             self.after_cancel(self._idle_timer)
         self._idle_timer = self.after(self.IDLE_MS, self._idle)
@@ -183,9 +195,9 @@ class ScanEntry(ttk.Entry):
         self._idle_timer = None
         typed = len(self.text.get())
         if typed > 1 and self._last - self._first < self.MAX_KEY_INTERVAL * typed:
-            self._submit()
+            self.submit()
 
-    def _submit(self) -> None:
+    def submit(self) -> None:
         text = self.text.get().strip()
         self._cancel_timers()
         if text and not self.instate(["disabled"]):

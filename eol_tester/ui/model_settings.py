@@ -67,7 +67,7 @@ class ModelSettingsScreen(Screen):
             [
                 Column("alc_code", "ALC", 60),
                 Column("part_number", "PART NUMBER", 120),
-                Column("model_name", "NAME", 150, "w"),
+                Column("model_name", "NAME", 170, "w"),
             ],
             on_select=lambda index: self._edit(self._models[index]),
         )
@@ -124,15 +124,16 @@ class ModelSettingsScreen(Screen):
                 field = ttk.Entry(form, width=22 if key == "description" else 9)
             field.grid(row=1, column=column, padx=3)
             self._spec_entries[key] = field
-        ttk.Button(form, text="Add / replace", command=self._put_spec).grid(row=1, column=7, padx=(10, 3))
-        self._remove_spec_button = ttk.Button(form, text="Remove", command=self._remove_spec)
-        self._remove_spec_button.grid(row=1, column=8, padx=3)
+        actions = ttk.Frame(page)
+        actions.pack(fill="x", pady=(0, 10))
+        ttk.Button(actions, text="Add / replace", command=self._put_spec).pack(side="left", padx=3)
+        self._remove_spec_button = ttk.Button(actions, text="Remove", command=self._remove_spec)
+        self._remove_spec_button.pack(side="left", padx=3)
         ttk.Label(
-            page,
-            text="L1 - L4 are peak loads, P1 - P4 are lengths. A cable passes when every value is"
-            " within its normal limits.",
+            actions,
+            text="L1 - L4 are peak loads, P1 - P4 are lengths. A cable passes within the normal limits.",
             style="Muted.TLabel",
-        ).pack(anchor="w", pady=(0, 6))
+        ).pack(side="left", padx=10)
         self._spec_table = Table(
             page,
             [Column("device", "DEVICE", 70), Column("description", "DESCRIPTION", 200, "w"), Column("unit", "UNIT", 60)]
@@ -155,13 +156,11 @@ class ModelSettingsScreen(Screen):
         self._sensor_texts = {}
         for key, caption in (("on_text", "Text when ON"), ("off_text", "Text when OFF")):
             ttk.Label(form, text=caption, style="Muted.TLabel").pack(side="left", padx=(8, 4))
-            entry = ttk.Entry(form, width=18)
+            entry = ttk.Entry(form, width=16)
             entry.bind("<KeyRelease>", lambda _: self._change_sensor())
             entry.pack(side="left")
             self._sensor_texts[key] = entry
-        ttk.Label(form, text="Drag the labels to their place on the picture.", style="Muted.TLabel").pack(
-            side="left", padx=14
-        )
+        ttk.Label(form, text="Drag the labels to place them.", style="Muted.TLabel").pack(side="left", padx=12)
         self._sensor_table = Table(
             page,
             [Column("name", "LABEL", 80), Column("on_text", "ON STATUS", 200), Column("off_text", "OFF STATUS", 200)],

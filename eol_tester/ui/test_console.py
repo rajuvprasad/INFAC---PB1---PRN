@@ -87,28 +87,28 @@ class TestScreen(Screen):
             top, background=theme.INK, foreground="#ffffff", font="EolLarge", padx=14, pady=8
         )
         self._message.grid(row=0, column=5, sticky="ew", padx=(14, 0))
-        self._alert_bar = tk.Frame(top, background=theme.BAD)
+
+    def _build_machine(self, parent: ttk.Frame) -> None:
+        parent.columnconfigure(0, weight=1)
+        parent.rowconfigure(2, weight=3)
+        parent.rowconfigure((4, 5), weight=2)
+        # The alert takes its space from the picture and charts, so nothing else moves.
+        self._alert_bar = tk.Frame(parent, background=theme.BAD)
         self._alert_text = tk.Label(
             self._alert_bar, background=theme.BAD, foreground="#ffffff", font="EolBold",
             anchor="w", justify="left", padx=12, pady=6,
         )  # fmt: skip
-        self._alert_text.pack(side="left", fill="x", expand=True)
         ttk.Button(self._alert_bar, text="Dismiss", command=self._alert_bar.grid_remove).pack(
             side="right", padx=6, pady=4
         )
-
-    def _build_machine(self, parent: ttk.Frame) -> None:
-        parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(1, weight=3)
-        parent.rowconfigure(3, weight=2)
-        parent.rowconfigure(4, weight=2)
+        self._alert_text.pack(side="left", fill="x", expand=True)
         self._part_name = ttk.Label(parent, text="Model name - part number", style="Heading.TLabel", anchor="center")
-        self._part_name.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self._part_name.grid(row=1, column=0, sticky="ew", pady=(0, 6))
         self._picture = PartPicture(parent)
-        self._picture.grid(row=1, column=0, sticky="nsew")
+        self._picture.grid(row=2, column=0, sticky="nsew")
 
         lamps = ttk.Frame(parent)
-        lamps.grid(row=2, column=0, sticky="ew", pady=8)
+        lamps.grid(row=3, column=0, sticky="ew", pady=8)
         self._lamps: dict[str, Lamp] = {}
         for column, name in enumerate([*LAMPS, "CAMERA"]):
             lamps.columnconfigure(column, weight=1, uniform="lamp")
@@ -117,13 +117,15 @@ class TestScreen(Screen):
             self._lamps[name] = lamp
 
         self._load_chart = LineChart(parent, "Load", "peak per cable", LOAD_DEVICES, limits=(0, 10), height=110)
-        self._load_chart.grid(row=3, column=0, sticky="nsew", pady=(0, 6))
+        self._load_chart.grid(row=4, column=0, sticky="nsew", pady=(0, 6))
         self._length_chart = LineChart(parent, "Length", "mm per cable", LENGTH_DEVICES, limits=(-5, 5), height=110)
-        self._length_chart.grid(row=4, column=0, sticky="nsew")
+        self._length_chart.grid(row=5, column=0, sticky="nsew")
+        if self.context.simulated:
+            self._build_simulator(parent)
 
     def _build_results(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(4, weight=1)
+        parent.rowconfigure(4, weight=1, minsize=80)
         self._spec_table = Table(
             parent,
             [
@@ -135,13 +137,14 @@ class TestScreen(Screen):
                 Column("actual", "ACTUAL", 80),
                 Column("result", "RESULT", 75),
             ],
-            height=4,
+            height=3,
             style="Spec.Treeview",
         )
         self._spec_table.grid(row=0, column=0, sticky="ew")
 
-        scan = ttk.LabelFrame(parent, text="PRINTED LABEL SCAN", padding=8)
+        scan = ttk.Frame(parent)
         scan.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        ttk.Label(scan, text="Printed label scan", style="Bold.TLabel").pack(side="left", padx=(0, 8))
         self._scan = ScanEntry(
             scan,
             on_submit=lambda text: self._engine.submit_scan(text),
@@ -152,8 +155,8 @@ class TestScreen(Screen):
         self._scan.pack(side="left", fill="x", expand=True)
         self._scan.close()
 
-        lot = ttk.LabelFrame(parent, text="CURRENT LOT (a partial lot label is printed on exit)", padding=8)
-        lot.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        lot = ttk.LabelFrame(parent, text="CURRENT LOT (a partial lot label is printed on exit)", padding=(8, 4))
+        lot.grid(row=2, column=0, sticky="ew", pady=(6, 0))
         lot.columnconfigure((1, 3), weight=1)
         self._lot_values: dict[str, ttk.Label] = {}
         for position, name in enumerate(("Lot no.", "Total OK today", "First code", "Last code")):
@@ -162,35 +165,34 @@ class TestScreen(Screen):
             self._lot_values[name] = ttk.Label(lot, text="–", style="Bold.TLabel")
             self._lot_values[name].grid(row=row, column=column * 2 + 1, sticky="w")
         self._lot_bar = ttk.Progressbar(lot, style="Horizontal.TProgressbar")
-        self._lot_bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(6, 0), padx=(0, 10))
+        self._lot_bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0), padx=(0, 10))
         self._lot_count = ttk.Label(lot, text="–", style="Bold.TLabel")
-        self._lot_count.grid(row=2, column=3, sticky="w", pady=(6, 0))
+        self._lot_count.grid(row=2, column=3, sticky="w", pady=(4, 0))
 
         self._counts = ttk.Label(parent, style="Bold.TLabel")
-        self._counts.grid(row=3, column=0, sticky="w", pady=(10, 4))
+        self._counts.grid(row=3, column=0, sticky="w", pady=(6, 4))
         self._cables = Table(
             parent,
-            [Column("TD_LOT_NUMBER", "LOT NUMBER", 95)]
-            + [Column(device, device, 55) for device in DEVICES]
+            [Column("TD_LOT_NUMBER", "LOT NO.", 75)]
+            + [Column(device, device, 48) for device in DEVICES]
             + [
-                Column("CAM1", "CAM1", 60),
-                Column("TD_OVERALL_STATUS", "RESULT", 65),
-                Column("TD_BARCODE_SCAN_RESULT", "SCAN", 60),
+                Column("CAM1", "CAM", 50),
+                Column("TD_OVERALL_STATUS", "RESULT", 60),
+                Column("TD_BARCODE_SCAN_RESULT", "SCAN", 50),
             ],
             height=5,
         )
         self._cables.grid(row=4, column=0, sticky="nsew")
-        if self.context.simulated:
-            self._build_simulator(parent)
 
     def _build_simulator(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="SIMULATED MACHINE", padding=8)
-        box.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        box = ttk.Frame(parent)
+        box.grid(row=6, column=0, sticky="ew", pady=(6, 0))
+        ttk.Label(box, text="Simulate:", style="Bold.TLabel").pack(side="left")
         for text, command in (
-            ("Test a good cable", lambda: self._simulate(good=True)),
-            ("Test a bad cable", lambda: self._simulate(good=False)),
-            ("Scan the label", lambda: self._simulate_scan(self._last_trace_code)),
-            ("Scan a wrong label", lambda: self._simulate_scan("WRONG-LABEL")),
+            ("Good cable", lambda: self._simulate(good=True)),
+            ("Bad cable", lambda: self._simulate(good=False)),
+            ("Scan label", lambda: self._simulate_scan(self._last_trace_code)),
+            ("Scan wrong label", lambda: self._simulate_scan("WRONG-LABEL")),
         ):
             ttk.Button(box, text=text, command=command).pack(side="left", padx=3)
 
@@ -201,7 +203,7 @@ class TestScreen(Screen):
     def _simulate_scan(self, text: str) -> None:
         if not self._scan.instate(["disabled"]):
             self._scan.text.set(text)
-            self._scan.event_generate("<Return>")
+            self._scan.submit()
 
     # ----- starting -----
 
@@ -257,7 +259,7 @@ class TestScreen(Screen):
         self._part_name.configure(text=f"{model.model_name} - {model.part_number}")
         self._picture.set_image(model.image_path)
         self._picture.set_labels(model.sensors)
-        self._spec_table.tree.configure(height=max(4, len(model.specs)))
+        self._spec_table.tree.configure(height=max(3, len(model.specs)))
         self._show_specs(None)
 
         used = {spec.device for spec in model.specs} | {"L1", "P1", "P2"}
@@ -277,8 +279,9 @@ class TestScreen(Screen):
 
     def _alert(self, title: str, text: str, about_scan: bool = False) -> None:
         self._alert_is_about_scan = about_scan
-        self._alert_text.configure(text=f"{title}: {text}", wraplength=max(self.winfo_width() - 180, 400))
-        self._alert_bar.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(8, 0))
+        room = self._picture.winfo_width() - 130  # beside the Dismiss button
+        self._alert_text.configure(text=f"{title}: {text}", wraplength=max(room, 300))
+        self._alert_bar.grid(row=0, column=0, sticky="ew", pady=(0, 6))
 
     def _show_specs(self, results: list[SpecResult] | None) -> None:
         rows = []

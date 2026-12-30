@@ -65,7 +65,8 @@ class LineChart(tk.Canvas):
         value = point.get(name)
         return None if value is None or math.isnan(value) else value
 
-    def _range(self) -> tuple[float, float]:
+    def _scale(self) -> tuple[float, float, float]:
+        """Lowest and highest value of the axis, and the distance between its lines."""
         values = [
             value
             for point in self._points
@@ -74,8 +75,9 @@ class LineChart(tk.Canvas):
         ]
         low, high = self._limits or (0.0, 1.0)
         low, high = min([low, *values]), max([high, *values])
-        step = _nice_step((high - low) / 4)
-        return math.floor(low / step) * step, math.ceil(high / step) * step
+        lines = min(max((self.winfo_height() - TOP - BOTTOM) // 20, 1), 4)
+        step = _nice_step((high - low) / lines)
+        return math.floor(low / step) * step, math.ceil(high / step) * step, step
 
     def _x(self, index: int) -> float:
         width = self.winfo_width() - LEFT - RIGHT
@@ -91,7 +93,8 @@ class LineChart(tk.Canvas):
         width, height = self.winfo_width(), self.winfo_height()
         if width < 120 or height < 80:
             return
-        self._span = low, high = self._range()
+        low, high, step = self._scale()
+        self._span = low, high
 
         only = f" {self._visible[0]}" if len(self._visible) == 1 else ""
         self.create_text(
@@ -99,7 +102,6 @@ class LineChart(tk.Canvas):
         )
         if not only:
             self._draw_legend(width)
-        step = _nice_step((high - low) / 4)
         decimals = next(d for d in range(9) if math.isclose(round(step, d), step))
         for n in range(round((high - low) / step) + 1):
             value = low + n * step
@@ -166,7 +168,7 @@ class LineChart(tk.Canvas):
                 self._dot(x, self._y(value), name, "hover")
         right = x < self.winfo_width() * 0.75
         text = self.create_text(
-            x + (12 if right else -12), TOP + 6, text="\n".join(lines),
+            x + (12 if right else -12), 8, text="\n".join(lines),
             anchor="nw" if right else "ne", fill=INK, font=FONT, tags="hover",
         )  # fmt: skip
         left, top, end, bottom = self.bbox(text)

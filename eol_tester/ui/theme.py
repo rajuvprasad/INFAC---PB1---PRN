@@ -55,7 +55,7 @@ def setup(root: tk.Tk) -> None:
     style.configure("Machine.TLabel", background=SURFACE, foreground=BRAND, font="EolTitle")
     style.configure("Footer.TLabel", foreground=MUTED, font="EolSmall")
 
-    style.configure("TButton", padding=(12, 6), background=SURFACE, bordercolor=LINE)
+    style.configure("TButton", padding=(12, 6), width=-6, background=SURFACE, bordercolor=LINE)
     style.map("TButton", background=[("disabled", BACKGROUND), ("active", "#e3e8ed")],
               foreground=[("disabled", "#a0a8b0")])  # fmt: skip
     style.configure("Primary.TButton", background=BRAND, foreground="#ffffff", bordercolor=BRAND)
@@ -75,7 +75,14 @@ def setup(root: tk.Tk) -> None:
     style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, rowheight=26, bordercolor=LINE)
     style.map("Treeview", background=[("selected", "#d4e3f2")], foreground=[("selected", INK)])
     style.configure("Treeview.Heading", background="#dfe5eb", font="EolBold", padding=5, relief="flat")
-    style.configure("Spec.Treeview", rowheight=32, font="EolBold")
+    style.configure("Spec.Treeview", rowheight=28, font="EolBold")
     style.configure("TNotebook", background=BACKGROUND, bordercolor=LINE)
-    style.configure("TNotebook.Tab", padding=(16, 7))
+    style.configure("TNotebook.Tab", padding=(16, 7), background="#dfe5eb")
+    style.map("TNotebook.Tab", background=[("selected", SURFACE)], font=[("selected", "EolBold")])
+    for bar in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
+        style.configure(bar, background="#c3ccd5", troughcolor=BACKGROUND, bordercolor=LINE, arrowcolor=MUTED)
+        style.map(bar, background=[("disabled", BACKGROUND), ("active", "#aab5c0")])
+    # The list of a combobox is a classic widget and would follow the system's dark mode.
+    root.option_add("*TCombobox*Listbox.background", SURFACE)
+    root.option_add("*TCombobox*Listbox.foreground", INK)
     style.configure("Horizontal.TProgressbar", background=GOOD, troughcolor="#dfe5eb", bordercolor=LINE)

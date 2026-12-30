@@ -12,6 +12,7 @@ from ..hardware.plc import Plc
 from ..hardware.rig import RigError
 from ..hardware.serial_line import SerialLine
 from ..station_files import StationFileError
+from . import theme
 from .app import App, Screen, add_back_button
 from .widgets import labelled, set_enabled
 
@@ -136,11 +137,13 @@ class PortSettingsScreen(Screen):
             button.state(["disabled"])
         ttk.Label(
             box,
-            text="Connects with the settings on the left, saved or not. Length sensor values appear"
-            " when it sends them.",
+            text="Uses the settings on the left, saved or not. Length values appear as they arrive.",
             style="Muted.TLabel",
         ).pack(anchor="w", pady=(0, 6))
-        self._log = scrolledtext.ScrolledText(box, height=10, state="disabled", font="TkFixedFont")
+        self._log = scrolledtext.ScrolledText(
+            box, height=10, state="disabled", font="TkFixedFont",
+            background=theme.SURFACE, foreground=theme.INK, relief="solid", borderwidth=1, highlightthickness=0,
+        )  # fmt: skip
         self._log.pack(fill="both", expand=True)
 
     def _toggle_test(self) -> None:
