@@ -12,3 +12,8 @@ simulated_prints/
 
 .DS_Store
 .vs/
+
+# Created by the demo
+demo/config.ini
+demo/cable.png
+demo/archive_*/

@@ -1,0 +1,4 @@
+^XA
+^FO30,30^A0N,32,32^FDEND @partNumber@ (@alcCode@)^FS
+^FO30,70^A0N,26,26^FD@ddMMyy@ @HH:mm:ss@^FS
+^XZ

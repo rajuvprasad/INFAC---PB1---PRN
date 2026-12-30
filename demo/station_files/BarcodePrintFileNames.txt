@@ -1,0 +1,1 @@
+cable_label.prn,NO_BARCODE_PRINT_FILE

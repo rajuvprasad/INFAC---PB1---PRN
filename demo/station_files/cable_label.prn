@@ -1,0 +1,7 @@
+^XA
+^FO30,30^BQN,2,4^FDQA,@traceabilityCode@^FS
+^FO200,30^A0N,28,28^FD@partNumber@  @modelName@^FS
+^FO200,65^A0N,24,24^FDALC @alcCode@  LOT @lotNo@^FS
+^FO200,95^A0N,24,24^FDL1 @L1MaxValue@  P1 @P01Value@  P2 @P02Value@^FS
+^FO200,125^A0N,20,20^FD@ddMMyy@ @HH:mm:ss@  @machineID@^FS
+^XZ
