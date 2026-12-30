@@ -107,6 +107,10 @@ def test_a_whole_session(app, dialogs, tmp_path):
     assert screen._lot_count.cget("text") == "1 / 3"
     app.show_home()
     assert isinstance(app._screen, home.HomeScreen)
+    rows = app.context.database.query("SELECT TD_OVERALL_STATUS, CAM1 FROM TBL_TEST_DATA ORDER BY ID")
+    assert [(r["TD_OVERALL_STATUS"], r["CAM1"]) for r in rows] == [
+        ("OK", "PASS"), ("NG", "NG"), ("OK", "PASS"), ("OK", "PASS"), ("OK", "PASS"),
+    ]  # fmt: skip
     lots = app.context.lots.for_part("CBL-1001", date.today())
     assert [(lot.size, lot.is_printed) for lot in lots] == [(3, True), (1, True)]
     # log book start and end, four cable labels, two lot labels

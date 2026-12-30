@@ -165,6 +165,9 @@ class _Readings:
 
 @dataclass
 class _PlcCycle:
+    """What the PLC said about one cable."""
+
+    started: bool = False  # the previous cable's result is gone
     camera: str = ""
     finished: threading.Event = field(default_factory=threading.Event)
 
@@ -304,11 +307,15 @@ class TestEngine:
                 self._set_fault("plc", str(error))
                 continue
             self._set_fault("plc", "")
+            has_result = coils["result_ok"] or coils["result_ng"]
+            if not has_result and not cycle.started:
+                # Until now the PLC may still have shown the previous cable.
+                cycle.started, cycle.camera = True, ""
             camera = _camera_state(coils)
             if camera in ("PASS", "NG", "OFF"):
                 cycle.camera = camera
             self._emit(MachineStatus(coils, camera, inputs))
-            if coils["result_ok"] or coils["result_ng"]:
+            if cycle.started and has_result:
                 cycle.finished.set()
 
     def _set_fault(self, source: str, text: str) -> None:
@@ -433,6 +440,8 @@ class TestEngine:
         self._emit(LotChanged(self._lots.progress))
 
     def _record(self, readings: dict[str, float], when: datetime) -> dict[str, Any]:
+        # The lengths can arrive just before the PLC is read again: give its verdict a moment.
+        self._wait_for(self._plc.finished, 2 * self._timings.plc_poll)
         return {
             "machine_id": self._setup.machine_id,
             "part_number": self._setup.model.part_number,

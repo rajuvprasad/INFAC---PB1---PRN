@@ -317,6 +317,45 @@ def test_camera_result_is_recorded(session, coils, expected):
     assert session.rows()[0]["CAM1"] == expected
 
 
+CAMERA_OK, CAMERA_NG, RESULT_OK, RESULT_NG = 0x09, 0x0A, 0x07, 0x08
+
+
+def test_a_result_the_plc_still_holds_does_not_count_for_the_next_cable(session):
+    session.start_production()
+    session.rig.coils.update({CAMERA_NG: True, RESULT_NG: True})
+    session.measure(99.0, 0.0, 0.0)
+    session.wait(ev.ReadyForCable)
+    session._let_polls_pass()  # the next cable is not in place yet
+
+    session.rig.coils.update({CAMERA_NG: False, RESULT_NG: False})  # now it is
+    session._let_polls_pass()
+    session.rig.coils.update({CAMERA_OK: True, RESULT_OK: True})
+    session.good_cable()
+    assert [row["CAM1"] for row in session.rows()] == ["NG", "PASS"]
+
+
+def test_a_camera_that_says_nothing_leaves_the_result_empty(session):
+    session.start_production()
+    session.rig.coils.update({CAMERA_NG: True, RESULT_NG: True})
+    session.measure(99.0, 0.0, 0.0)
+    session.wait(ev.ReadyForCable)
+    session._let_polls_pass()
+    session.rig.coils.update({CAMERA_NG: False, RESULT_NG: False})
+    session.good_cable()
+    assert [row["CAM1"] or "" for row in session.rows()] == ["NG", ""]
+
+
+def test_a_verdict_arriving_with_the_lengths_is_not_missed(session):
+    session.start_production()
+    session._let_polls_pass()
+    session.rig.load = 15.0
+    session._let_polls_pass()
+    session.rig.coils.update({CAMERA_OK: True, RESULT_OK: True})
+    session.rig.callbacks.on_lengths([0.0, 0.0])
+    session.wait(ev.ScanWindow, is_open=True)
+    assert [row["CAM1"] for row in session.rows()] == ["PASS"]
+
+
 def test_sensor_and_plc_state_reach_the_screen(session):
     session.rig.inputs[0x401] = True
     session.rig.coils[0x02] = True
