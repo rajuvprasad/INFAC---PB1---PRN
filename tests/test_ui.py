@@ -17,7 +17,7 @@ from eol_tester.hardware.rig import RigError
 from eol_tester.hardware.simulator import SimulatedRig
 from eol_tester.printing import FolderPrinter
 from eol_tester.station_files import StationFiles
-from eol_tester.ui import admin, home, model_settings
+from eol_tester.ui import admin, home, model_settings, work_data
 from eol_tester.ui.app import App
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import ScanEntry
@@ -202,5 +202,31 @@ def test_editing_an_employee_without_a_password_keeps_it(app, dialogs, monkeypat
     assert "last employee" in dialogs[-1]
     screen._fields["department"].insert(0, "Quality")
     screen._save()
-    assert app.context.employees.active() == [Employee("demo", "Demo user", department="Quality")]
+    assert "all the details" in dialogs[-1]
+    screen._fields["designation"].insert(0, "Lead")
+    screen._fields["mobile_number"].insert(0, "123")
+    screen._save()
+    assert app.context.employees.active() == [Employee("demo", "Demo user", "Lead", "Quality", "123")]
     assert app.context.employees.check_password("demo", "demo")
+
+
+def test_sensor_labels_can_be_reset(app, monkeypatch):
+    monkeypatch.setattr(model_settings, "ask_login", lambda *_: "demo")
+    app.show(model_settings.ModelSettingsScreen)
+    screen = app._screen
+    screen._edit(app.context.models.by_part_number("CBL-1001"))
+    assert sum(sensor.is_used for sensor in screen._sensors) == 2
+    screen._reset_sensors()
+    assert len(screen._sensors) == 16 and not any(sensor.is_used for sensor in screen._sensors)
+    assert screen._sensor_texts["on_text"].get() == ""
+
+
+def test_choosing_a_part_shows_and_locks_its_status(app):
+    app.context.models.deactivate("CBL-2002", "demo")
+    app.show(work_data.WorkDataScreen)
+    screen = app._screen
+    for part, status, locked in (("CBL-1001", "ACTIVE", True), ("CBL-2002", "INACTIVE", True), ("ALL", "ALL", False)):
+        screen._part.set(part)
+        screen._show_part_status()
+        assert screen._status.get() == status
+        assert screen._status.instate(["disabled"]) == locked

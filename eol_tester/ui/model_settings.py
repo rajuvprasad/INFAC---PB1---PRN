@@ -151,7 +151,8 @@ class ModelSettingsScreen(Screen):
         self._picture.grid(row=0, column=0, sticky="nsew")
         form = ttk.Frame(page)
         form.grid(row=1, column=0, sticky="ew", pady=8)
-        self._sensor_name = ttk.Label(form, style="Bold.TLabel", width=10)
+        ttk.Button(form, text="Reset all", command=self._reset_sensors).pack(side="right", padx=(8, 0))
+        self._sensor_name = ttk.Label(form, style="Bold.TLabel", width=5)
         self._sensor_name.pack(side="left")
         self._sensor_texts = {}
         for key, caption in (("on_text", "Text when ON"), ("off_text", "Text when OFF")):
@@ -197,10 +198,7 @@ class ModelSettingsScreen(Screen):
         self._specs = list(shown.specs)
         self._show_specs()
         by_id = {sensor.label_id: sensor for sensor in shown.sensors}
-        self._sensors = []
-        for index in range(SENSOR_LABEL_COUNT):
-            x, y = default_position(index)
-            self._sensors.append(by_id.get(f"L{index}") or SensorLabel(f"L{index}", x=x, y=y))
+        self._sensors = [by_id.get(new.label_id, new) for new in self._new_sensors()]
         self._show_sensors()
         self._sensor_table.tree.selection_set(self._sensor_table.tree.get_children()[0])
 
@@ -288,6 +286,18 @@ class ModelSettingsScreen(Screen):
             {"name": name, **vars(sensor)} for name, sensor in zip(self._sensor_names, self._sensors)
         )
         self._picture.set_labels(self._sensors)
+
+    def _new_sensors(self) -> list[SensorLabel]:
+        positions = map(default_position, range(SENSOR_LABEL_COUNT))
+        return [SensorLabel(f"L{index}", x=x, y=y) for index, (x, y) in enumerate(positions)]
+
+    def _reset_sensors(self) -> None:
+        if messagebox.askokcancel(
+            "Reset sensor labels", "Clear the texts and positions of all 16 labels?", parent=self
+        ):
+            self._sensors = self._new_sensors()
+            self._show_sensors()
+            self._sensor_table.tree.selection_set(self._sensor_table.tree.get_children()[0])
 
     def _load_sensor(self, index: int) -> None:
         self._sensor_name.configure(text=self._sensor_names[index])

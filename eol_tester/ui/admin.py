@@ -155,10 +155,8 @@ class AdminScreen(Screen):
         values = {key: entry.get().strip() for key, entry in self._fields.items()}
         password = self._fields["password"].get()
         del values["password"]
-        if not values["full_name"] or not values["number"] or not (password or self._selected):
-            messagebox.showwarning(
-                "Employee", "Full name, employee number and password are required.", parent=self
-            )
+        if not all(values.values()) or not (password or self._selected):
+            messagebox.showwarning("Employee", "Please fill in all the details.", parent=self)
             return
         person = Employee(**values)
         if self._selected:

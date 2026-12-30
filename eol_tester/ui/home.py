@@ -26,11 +26,12 @@ class HomeScreen(Screen):
                 ("Port settings", self._open_ports, True),
                 ("Admin", self._open_admin, False),
                 ("Support", self._show_support, False),
+                ("Exit", self.app.close, False),
             )
         ):
             style = "Primary.TButton" if text == "Test" else "TButton"
             tile = ttk.Button(tiles, text=text, command=command, style=style, padding=(20, 16))
-            tile.grid(row=0, column=column, padx=6)
+            tile.grid(row=0, column=column, padx=5)
             if needs_setup and not ready:
                 tile.state(["disabled"])
         if not ready:
@@ -39,7 +40,7 @@ class HomeScreen(Screen):
                 text="Set the machine ID and both archive folders in Admin to unlock testing.",
                 style="Bold.TLabel",
             ).pack(pady=(0, 10))
-        self._picture = load_image(self, "welcome.jpg", 1000, 540)
+        self._picture = load_image(self, "welcome.jpg", 1000, 470)
         ttk.Label(self, image=self._picture).pack(expand=True)
 
     def on_show(self) -> None:

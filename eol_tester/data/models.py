@@ -36,6 +36,11 @@ class Models:
         rows = self._db.query("SELECT MM_PART_NUMBER FROM TBL_MODEL_MASTER ORDER BY MM_PART_NUMBER")
         return [row["MM_PART_NUMBER"] for row in rows]
 
+    def is_active(self, part_number: str) -> bool:
+        return bool(
+            self._db.value("SELECT MM_STATUS FROM TBL_MODEL_MASTER WHERE MM_PART_NUMBER = %s", (part_number,))
+        )
+
     def by_alc_code(self, alc_code: str) -> Model | None:
         row = self._db.query_one(
             "SELECT * FROM TBL_MODEL_MASTER WHERE MM_ALC_CODE = %s AND MM_STATUS", (alc_code,)

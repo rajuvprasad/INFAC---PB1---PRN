@@ -61,6 +61,7 @@ class WorkDataScreen(Screen):
             box, state="readonly", width=20, values=[ALL, *self.context.models.part_numbers()]
         )
         self._part.grid(row=0, column=3)
+        self._part.bind("<<ComboboxSelected>>", lambda _: self._show_part_status())
         labelled(box, "Test result", 1, 2)
         self._result = ttk.Combobox(box, state="readonly", width=20, values=[ALL, "OK", "NG"])
         self._result.grid(row=1, column=3)
@@ -73,6 +74,16 @@ class WorkDataScreen(Screen):
         buttons.grid(row=1, column=4, columnspan=2, sticky="e")
         ttk.Button(buttons, text="Export CSV", command=self._export).pack(side="right", padx=(6, 0))
         ttk.Button(buttons, text="Search", style="Primary.TButton", command=self._search).pack(side="right")
+
+    def _show_part_status(self) -> None:
+        """A single part has one status, so there is nothing to choose then."""
+        part = self._part.get()
+        self._status.state(["!disabled"])
+        if part == ALL:
+            self._status.set(ALL)
+        else:
+            self._status.set("ACTIVE" if self.context.models.is_active(part) else "INACTIVE")
+            self._status.state(["disabled"])
 
     def _search(self) -> None:
         if self._end.value < self._start.value:
