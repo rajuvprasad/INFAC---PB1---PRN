@@ -1,0 +1,432 @@
+from __future__ import annotations
+
+import math
+import queue
+import tkinter as tk
+from datetime import date
+from tkinter import messagebox, ttk
+from typing import Any
+
+from .. import engine as events
+from ..data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK
+from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, SpecResult
+from ..engine import SessionSetup, TestEngine
+from ..hardware.rig import RigError
+from ..hardware.simulator import SimulatedRig
+from ..printing import PrintError
+from ..session import SessionError, build_engine
+from ..station_files import StationFileError
+from . import theme
+from .app import App, Screen, add_back_button
+from .chart import LineChart
+from .part_picture import PartPicture
+from .widgets import Column, Lamp, ScanEntry, Table
+
+SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
+
+# Lamp -> (name of the OK coil, name of the NG coil)
+LAMPS = {
+    "AUTO": ("auto", None),
+    "HOME": ("home", None),
+    "1st PULL\nLoad": ("pull1_ok", "pull1_ng"),
+    "2nd PULL\nLength": ("pull2_ok", "pull2_ng"),
+    "TEST\nRESULT": ("result_ok", "result_ng"),
+}
+CAMERA_COLOURS = {
+    "PASS": theme.GOOD,
+    "NG": theme.BAD,
+    "ERROR": theme.WARNING,
+    "ON": theme.IDLE,
+    "OFF": theme.OFF,
+}
+
+
+class TestScreen(Screen):
+    __test__ = False
+    title = "EOL (END OF LINE) TESTER"
+
+    def __init__(self, app: App):
+        super().__init__(app)
+        self._engine: TestEngine | None = None
+        self._setup: SessionSetup | None = None
+        self._rig: Any = None
+        self._events: queue.Queue[Any] = queue.Queue()
+        self._last_trace_code = ""
+        self._alert_is_about_scan = False
+
+        self.columnconfigure(0, weight=11, uniform="half")
+        self.columnconfigure(1, weight=10, uniform="half")
+        self.rowconfigure(1, weight=1)
+        self._build_top()
+        left, right = ttk.Frame(self), ttk.Frame(self)
+        left.grid(row=1, column=0, sticky="nsew", padx=(0, 10))
+        right.grid(row=1, column=1, sticky="nsew")
+        self._build_machine(left)
+        self._build_results(right)
+
+    def on_show(self) -> None:
+        self._employee.open()
+        self._say("Enter your employee code")
+        self._handle_events()
+
+    # ----- layout -----
+
+    def _build_top(self) -> None:
+        top = ttk.Frame(self)
+        top.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
+        top.columnconfigure(5, weight=1)
+        add_back_button(self, top).grid(row=0, column=0, padx=(0, 14))
+        ttk.Label(top, text="Employee code", style="Muted.TLabel").grid(row=0, column=1, padx=4)
+        self._employee = ScanEntry(top, self._check_employee, width=10, font="EolLarge")
+        self._employee.grid(row=0, column=2)
+        ttk.Label(top, text="ALC code", style="Muted.TLabel").grid(row=0, column=3, padx=(14, 4))
+        self._alc = ScanEntry(top, self._start_session, width=10, font="EolLarge")
+        self._alc.grid(row=0, column=4)
+        self._alc.close()
+        self._message = tk.Label(
+            top, background=theme.INK, foreground="#ffffff", font="EolLarge", padx=14, pady=8
+        )
+        self._message.grid(row=0, column=5, sticky="ew", padx=(14, 0))
+        self._alert_bar = tk.Frame(top, background=theme.BAD)
+        self._alert_text = tk.Label(
+            self._alert_bar, background=theme.BAD, foreground="#ffffff", font="EolBold",
+            anchor="w", justify="left", padx=12, pady=6,
+        )  # fmt: skip
+        self._alert_text.pack(side="left", fill="x", expand=True)
+        ttk.Button(self._alert_bar, text="Dismiss", command=self._alert_bar.grid_remove).pack(
+            side="right", padx=6, pady=4
+        )
+
+    def _build_machine(self, parent: ttk.Frame) -> None:
+        parent.columnconfigure(0, weight=1)
+        parent.rowconfigure(1, weight=3)
+        parent.rowconfigure(3, weight=2)
+        parent.rowconfigure(4, weight=2)
+        self._part_name = ttk.Label(parent, text="Model name - part number", style="Heading.TLabel", anchor="center")
+        self._part_name.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self._picture = PartPicture(parent)
+        self._picture.grid(row=1, column=0, sticky="nsew")
+
+        lamps = ttk.Frame(parent)
+        lamps.grid(row=2, column=0, sticky="ew", pady=8)
+        self._lamps: dict[str, Lamp] = {}
+        for column, name in enumerate([*LAMPS, "CAMERA"]):
+            lamps.columnconfigure(column, weight=1, uniform="lamp")
+            lamp = Lamp(lamps, "CAMERA\n–" if name == "CAMERA" else name, height=2)
+            lamp.grid(row=0, column=column, sticky="nsew", padx=2)
+            self._lamps[name] = lamp
+
+        self._load_chart = LineChart(parent, "Load", "peak per cable", LOAD_DEVICES, limits=(0, 10), height=110)
+        self._load_chart.grid(row=3, column=0, sticky="nsew", pady=(0, 6))
+        self._length_chart = LineChart(parent, "Length", "mm per cable", LENGTH_DEVICES, limits=(-5, 5), height=110)
+        self._length_chart.grid(row=4, column=0, sticky="nsew")
+
+    def _build_results(self, parent: ttk.Frame) -> None:
+        parent.columnconfigure(0, weight=1)
+        parent.rowconfigure(4, weight=1)
+        self._spec_table = Table(
+            parent,
+            [
+                Column("description", "DESCRIPTION", 170, "w"),
+                Column("device", "DEVICE", 65),
+                Column("unit", "UNIT", 55),
+                Column("minimum", "MIN", 70),
+                Column("maximum", "MAX", 70),
+                Column("actual", "ACTUAL", 80),
+                Column("result", "RESULT", 75),
+            ],
+            height=4,
+            style="Spec.Treeview",
+        )
+        self._spec_table.grid(row=0, column=0, sticky="ew")
+
+        scan = ttk.LabelFrame(parent, text="PRINTED LABEL SCAN", padding=8)
+        scan.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        self._scan = ScanEntry(
+            scan,
+            on_submit=lambda text: self._engine.submit_scan(text),
+            on_first_key=lambda: self._engine.scan_started(),
+            submit_after_ms=SCAN_LIMIT_MS,
+            font="EolLarge",
+        )
+        self._scan.pack(side="left", fill="x", expand=True)
+        self._scan.close()
+
+        lot = ttk.LabelFrame(parent, text="CURRENT LOT (a partial lot label is printed on exit)", padding=8)
+        lot.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        lot.columnconfigure((1, 3), weight=1)
+        self._lot_values: dict[str, ttk.Label] = {}
+        for position, name in enumerate(("Lot no.", "Total OK today", "First code", "Last code")):
+            row, column = divmod(position, 2)
+            ttk.Label(lot, text=name, style="Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(0, 8))
+            self._lot_values[name] = ttk.Label(lot, text="–", style="Bold.TLabel")
+            self._lot_values[name].grid(row=row, column=column * 2 + 1, sticky="w")
+        self._lot_bar = ttk.Progressbar(lot, style="Horizontal.TProgressbar")
+        self._lot_bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(6, 0), padx=(0, 10))
+        self._lot_count = ttk.Label(lot, text="–", style="Bold.TLabel")
+        self._lot_count.grid(row=2, column=3, sticky="w", pady=(6, 0))
+
+        self._counts = ttk.Label(parent, style="Bold.TLabel")
+        self._counts.grid(row=3, column=0, sticky="w", pady=(10, 4))
+        self._cables = Table(
+            parent,
+            [Column("TD_LOT_NUMBER", "LOT NUMBER", 95)]
+            + [Column(device, device, 55) for device in DEVICES]
+            + [
+                Column("CAM1", "CAM1", 60),
+                Column("TD_OVERALL_STATUS", "RESULT", 65),
+                Column("TD_BARCODE_SCAN_RESULT", "SCAN", 60),
+            ],
+            height=5,
+        )
+        self._cables.grid(row=4, column=0, sticky="nsew")
+        if self.context.simulated:
+            self._build_simulator(parent)
+
+    def _build_simulator(self, parent: ttk.Frame) -> None:
+        box = ttk.LabelFrame(parent, text="SIMULATED MACHINE", padding=8)
+        box.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        for text, command in (
+            ("Test a good cable", lambda: self._simulate(good=True)),
+            ("Test a bad cable", lambda: self._simulate(good=False)),
+            ("Scan the label", lambda: self._simulate_scan(self._last_trace_code)),
+            ("Scan a wrong label", lambda: self._simulate_scan("WRONG-LABEL")),
+        ):
+            ttk.Button(box, text=text, command=command).pack(side="left", padx=3)
+
+    def _simulate(self, good: bool) -> None:
+        if self._engine and isinstance(self._rig, SimulatedRig):
+            self._rig.run_cable(self._setup.model.specs, good)
+
+    def _simulate_scan(self, text: str) -> None:
+        if not self._scan.instate(["disabled"]):
+            self._scan.text.set(text)
+            self._scan.event_generate("<Return>")
+
+    # ----- starting -----
+
+    def _check_employee(self, code: str) -> None:
+        try:
+            allowed = self.context.files.employee_codes()
+        except StationFileError as error:
+            self._alert("Employee codes", f"{error}.")
+            return
+        if code not in allowed:
+            self._employee.clear()
+            self._alert(
+                "Not authorized",
+                f"Employee code {code} is NOT AUTHORIZED to operate this machine. Please consult the supervisor.",
+            )
+            return
+        self._alert_bar.grid_remove()
+        self._employee.lock()
+        self._alc.open()
+        self._say("Scan the ALC code")
+
+    def _start_session(self, alc_code: str) -> None:
+        self._alc.lock()
+        self._say("Connecting to the machine…")
+        self.update_idletasks()
+        try:
+            rig = self.context.create_rig()
+            engine, setup = build_engine(
+                config=self.context.config,
+                database=self.context.database,
+                files=self.context.files,
+                rig=rig,
+                printer=self.context.printer,
+                alc_code=alc_code,
+                employee_code=self._employee.get().strip(),
+                emit=self._events.put,
+            )
+            self._setup = setup
+            self._show_part(setup)
+            engine.start()
+        except Exception as error:
+            self._alc.open()
+            self._say("Scan the ALC code")
+            if not isinstance(error, (SessionError, RigError, StationFileError)):
+                raise
+            self._alert("Cannot start", str(error))
+            return
+        self._engine, self._rig = engine, rig
+        self._alert_bar.grid_remove()
+
+    def _show_part(self, setup: SessionSetup) -> None:
+        model = setup.model
+        self._part_name.configure(text=f"{model.model_name} - {model.part_number}")
+        self._picture.set_image(model.image_path)
+        self._picture.set_labels(model.sensors)
+        self._spec_table.tree.configure(height=max(4, len(model.specs)))
+        self._show_specs(None)
+
+        used = {spec.device for spec in model.specs} | {"L1", "P1", "P2"}
+        self._cables.show_columns(
+            ["TD_LOT_NUMBER", *(d for d in DEVICES if d in used), "CAM1", "TD_OVERALL_STATUS", "TD_BARCODE_SCAN_RESULT"]
+        )
+        points = self.context.records.recent_readings(model.part_number, date.today())
+        for chart in (self._load_chart, self._length_chart):
+            chart.show_series([d for d in DEVICES if d in used])
+            chart.load(points)
+        self._show_cables()
+
+    # ----- showing -----
+
+    def _say(self, text: str, colour: str = theme.INK) -> None:
+        self._message.configure(text=text, background=colour)
+
+    def _alert(self, title: str, text: str, about_scan: bool = False) -> None:
+        self._alert_is_about_scan = about_scan
+        self._alert_text.configure(text=f"{title}: {text}", wraplength=max(self.winfo_width() - 180, 400))
+        self._alert_bar.grid(row=1, column=0, columnspan=6, sticky="ew", pady=(8, 0))
+
+    def _show_specs(self, results: list[SpecResult] | None) -> None:
+        rows = []
+        for index, spec in enumerate(self._setup.model.specs):
+            row = {
+                "description": spec.description.upper(),
+                "device": spec.device,
+                "unit": spec.unit,
+                "minimum": f"{spec.normal_min:g}",
+                "maximum": f"{spec.normal_max:g}",
+            }
+            if results:
+                actual = results[index].actual
+                row["actual"] = "unreadable" if math.isnan(actual) else f"{actual:.2f}"
+                row["result"] = "PASS" if results[index].ok else "NG"
+            rows.append(row)
+        colours = {"PASS": ("good",), "NG": ("bad",)}
+        self._spec_table.show(rows, tags=lambda _, row: colours.get(row.get("result"), ()))
+
+    def _show_cables(self) -> None:
+        rows = self.context.records.good_cables(self._setup.model.part_number, date.today())
+        # Alternate the background every five cables, counted from the first of the day.
+        self._cables.show(
+            rows, tags=lambda index, _: ("band",) if (len(rows) - 1 - index) // 5 % 2 == 0 else ()
+        )
+        scans = [row["TD_BARCODE_SCAN_RESULT"] for row in rows]
+        self._counts.configure(
+            text=f"Total {len(rows)}     Scan OK {scans.count(SCAN_OK)}     Scan NG {scans.count(SCAN_NG)}"
+            f"     Not scanned (***) {scans.count(SCAN_MISSING)}"
+        )
+
+    def _show_machine(self, status: events.MachineStatus) -> None:
+        for name, (ok, ng) in LAMPS.items():
+            on, bad = status.coils[ok], bool(ng and status.coils[ng])
+            self._lamps[name].set(theme.GOOD if on else theme.BAD if bad else theme.IDLE)
+        self._lamps["CAMERA"].set(CAMERA_COLOURS[status.camera], f"CAMERA\n{status.camera}")
+        self._picture.set_labels(self._setup.model.sensors, status.sensors)
+
+    def _show_lot(self, progress) -> None:
+        self._lot_values["Lot no."].configure(text=progress.lot_number)
+        self._lot_values["Total OK today"].configure(text=progress.total_today)
+        self._lot_values["First code"].configure(text=progress.first_trace_code or "–")
+        self._lot_values["Last code"].configure(text=progress.last_trace_code or "–")
+        self._lot_bar.configure(maximum=progress.size, value=progress.count)
+        self._lot_count.configure(text=f"{progress.count} / {progress.size}")
+
+    # ----- engine events -----
+
+    def _handle_events(self) -> None:
+        try:
+            while True:
+                self._handle(self._events.get_nowait())
+        except queue.Empty:
+            pass
+        finally:
+            self.after(50, self._handle_events)
+
+    def _handle(self, event: Any) -> None:
+        match event:
+            case events.MachineStatus():
+                self._show_machine(event)
+            case events.Message(text):
+                self._say(text)
+            case events.Alert(title, text):
+                self._alert(title, text)
+            case events.RigFault(text):
+                if text:
+                    self._alert("Machine", text)
+                else:
+                    self._alert_bar.grid_remove()
+            case events.Prompt(title, text):
+                messagebox.showinfo(title, text, parent=self)
+                self._engine.acknowledge()
+            case events.Judged(results, ok):
+                if self._alert_is_about_scan:  # it was about the previous cable
+                    self._alert_bar.grid_remove()
+                self._show_specs(results)
+                if self._engine.production_started:
+                    self._say("PASS" if ok else "NG", theme.GOOD if ok else theme.BAD)
+            case events.CableSaved(ok, readings, trace_code):
+                self._load_chart.add(readings)
+                self._length_chart.add(readings)
+                if ok:
+                    self._last_trace_code = trace_code
+                    self._show_cables()
+            case events.ScanWindow(is_open):
+                if is_open:
+                    self._scan.open()
+                    self._say("PASS - scan the printed label", theme.GOOD)
+                else:
+                    self._scan.close()
+            case events.ScanRecorded(result):
+                self._show_cables()
+                if result == SCAN_NG:
+                    self._alert(
+                        "Label scan NG",
+                        "Do NOT use this label. Paste it in the production log book as NG.",
+                        about_scan=True,
+                    )
+                elif result == SCAN_MISSING:
+                    self._alert(
+                        "Label not scanned", "No scan was received. The cable is marked ***.", about_scan=True
+                    )
+            case events.LotChanged(progress):
+                self._show_lot(progress)
+            case events.ReadyForCable():
+                self._show_specs(None)
+                if self._engine.production_started:
+                    self._say("Ready for the next cable")
+                else:
+                    self._say("Please validate the NG cable")
+
+    # ----- leaving -----
+
+    def can_leave(self) -> bool:
+        if self._engine is None:
+            return True
+        self._say("Closing the session…")
+        self.update_idletasks()
+        engine, self._engine = self._engine, None
+        engine.stop()
+        if engine.production_started:
+            self._print_ending_label(engine)
+        problems = engine.close()
+        # Lot labels printed on closing report their problems as events.
+        while not self._events.empty():
+            event = self._events.get()
+            if isinstance(event, events.Alert):
+                problems.append(f"{event.title}: {event.text}")
+        if problems:
+            messagebox.showwarning("Session closed", "\n\n".join(problems), parent=self)
+        return True
+
+    def _print_ending_label(self, engine: TestEngine) -> None:
+        while True:
+            try:
+                engine.print_ending_label()
+            except PrintError as error:
+                if not messagebox.askretrycancel(
+                    "Part ending label",
+                    f"The ending label did not print: {error}\n\nCancel closes without it.",
+                    parent=self,
+                ):
+                    return
+            else:
+                messagebox.showinfo(
+                    "Part ending label",
+                    "Take the printed label and paste it in the log book as the ending label.",
+                    parent=self,
+                )
+                return

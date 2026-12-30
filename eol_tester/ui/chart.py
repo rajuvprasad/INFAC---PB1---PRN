@@ -1,0 +1,179 @@
+"""A live line chart on a Tk canvas."""
+
+from __future__ import annotations
+
+import math
+import tkinter as tk
+from collections import deque
+
+# Colour-blind-safe order, checked against the dark surface.
+SERIES_COLOURS = ("#338ced", "#e76624", "#00a888", "#d28e05")
+SURFACE = "#191919"
+GRID = "#333333"
+INK = "#efefef"
+MUTED = "#9c9c9c"
+
+LEFT, RIGHT, TOP, BOTTOM = 46, 14, 28, 20
+FONT = "EolSmall"
+
+
+class LineChart(tk.Canvas):
+    """Shows the last `capacity` cables. A series keeps its colour when others are hidden."""
+
+    def __init__(
+        self,
+        parent: tk.Misc,
+        title: str,
+        unit: str,
+        series: tuple[str, ...],
+        *,
+        limits: tuple[float, float] | None = None,
+        capacity: int = 1000,
+        height: int = 150,
+    ):
+        super().__init__(parent, background=SURFACE, highlightthickness=0, height=height)
+        self._title = title
+        self._unit = unit
+        self._colours = dict(zip(series, SERIES_COLOURS))
+        self._visible = list(series)
+        self._limits = limits
+        self._points: deque[dict[str, float]] = deque(maxlen=capacity)
+        self._first_number = 1
+        self.bind("<Configure>", lambda _: self.redraw())
+        self.bind("<Motion>", self._hover)
+        self.bind("<Leave>", lambda _: self.delete("hover"))
+
+    def show_series(self, names: list[str]) -> None:
+        self._visible = [name for name in self._colours if name in names]
+        self.redraw()
+
+    def load(self, points: list[dict[str, float]]) -> None:
+        self._points.clear()
+        self._points.extend(points)
+        self._first_number = 1
+        self.redraw()
+
+    def add(self, point: dict[str, float]) -> None:
+        if len(self._points) == self._points.maxlen:
+            self._first_number += 1
+        self._points.append(point)
+        self.redraw()
+
+    # ----- drawing -----
+
+    def _value(self, point: dict[str, float], name: str) -> float | None:
+        value = point.get(name)
+        return None if value is None or math.isnan(value) else value
+
+    def _range(self) -> tuple[float, float]:
+        values = [
+            value
+            for point in self._points
+            for name in self._visible
+            if (value := self._value(point, name)) is not None
+        ]
+        low, high = self._limits or (0.0, 1.0)
+        low, high = min([low, *values]), max([high, *values])
+        step = _nice_step((high - low) / 4)
+        return math.floor(low / step) * step, math.ceil(high / step) * step
+
+    def _x(self, index: int) -> float:
+        width = self.winfo_width() - LEFT - RIGHT
+        return LEFT + width * index / max(len(self._points) - 1, 1)
+
+    def _y(self, value: float) -> float:
+        low, high = self._span
+        height = self.winfo_height() - TOP - BOTTOM
+        return TOP + height * (high - value) / (high - low)
+
+    def redraw(self) -> None:
+        self.delete("all")
+        width, height = self.winfo_width(), self.winfo_height()
+        if width < 120 or height < 80:
+            return
+        self._span = low, high = self._range()
+
+        only = f" {self._visible[0]}" if len(self._visible) == 1 else ""
+        self.create_text(
+            LEFT, 13, text=f"{self._title}{only} ({self._unit})", anchor="w", fill=INK, font="EolBold"
+        )
+        if not only:
+            self._draw_legend(width)
+        step = _nice_step((high - low) / 4)
+        decimals = next(d for d in range(9) if math.isclose(round(step, d), step))
+        for n in range(round((high - low) / step) + 1):
+            value = low + n * step
+            y = self._y(value)
+            self.create_line(LEFT, y, width - RIGHT, y, fill=GRID)
+            self.create_text(LEFT - 6, y, text=f"{value:.{decimals}f}", anchor="e", fill=MUTED, font=FONT)
+
+        if not self._points:
+            self.create_text(width / 2, height / 2, text="No cables tested yet", fill=MUTED, font=FONT)
+            return
+        last = self._first_number + len(self._points) - 1
+        self.create_text(LEFT, height - 9, text=self._first_number, anchor="w", fill=MUTED, font=FONT)
+        if last > self._first_number:
+            self.create_text(width - RIGHT, height - 9, text=last, anchor="e", fill=MUTED, font=FONT)
+
+        for name in self._visible:
+            self._draw_series(name)
+
+    def _draw_legend(self, width: int) -> None:
+        x = width - RIGHT
+        for name in reversed(self._visible):
+            label = self.create_text(x, 13, text=name, anchor="e", fill=INK, font=FONT)
+            x = self.bbox(label)[0] - 5
+            self.create_line(x - 14, 13, x, 13, fill=self._colours[name], width=3)
+            x -= 28
+
+    def _draw_series(self, name: str) -> None:
+        run: list[float] = []
+
+        def finish() -> None:
+            if len(run) >= 4:
+                self.create_line(*run, fill=self._colours[name], width=2, joinstyle="round")
+            elif run:
+                self._dot(*run, name)
+
+        for index, point in enumerate(self._points):
+            value = self._value(point, name)
+            if value is None:  # an unreadable value leaves a gap
+                finish()
+                run = []
+            else:
+                run += [self._x(index), self._y(value)]
+        finish()
+
+    def _dot(self, x: float, y: float, name: str, tag: str = "") -> None:
+        self.create_oval(x - 4, y - 4, x + 4, y + 4, fill=self._colours[name], outline=SURFACE, width=2, tags=tag)
+
+    # ----- hover -----
+
+    def _hover(self, event: tk.Event) -> None:
+        self.delete("hover")
+        if not self._points or not LEFT - 8 <= event.x <= self.winfo_width() - RIGHT + 8:
+            return
+        plot = self.winfo_width() - LEFT - RIGHT
+        index = round((event.x - LEFT) / plot * max(len(self._points) - 1, 1))
+        index = min(max(index, 0), len(self._points) - 1)
+        x = self._x(index)
+        self.create_line(x, TOP, x, self.winfo_height() - BOTTOM, fill=MUTED, tags="hover")
+        lines = [f"Cable {self._first_number + index}"]
+        for name in self._visible:
+            value = self._value(self._points[index], name)
+            lines.append(f"{name}  {'–' if value is None else f'{value:.2f}'}")
+            if value is not None:
+                self._dot(x, self._y(value), name, "hover")
+        right = x < self.winfo_width() * 0.75
+        text = self.create_text(
+            x + (12 if right else -12), TOP + 6, text="\n".join(lines),
+            anchor="nw" if right else "ne", fill=INK, font=FONT, tags="hover",
+        )  # fmt: skip
+        left, top, end, bottom = self.bbox(text)
+        box = self.create_rectangle(left - 6, top - 4, end + 6, bottom + 4, fill="#2a2a2a", outline=GRID, tags="hover")
+        self.tag_lower(box, text)
+
+
+def _nice_step(rough: float) -> float:
+    power = 10 ** math.floor(math.log10(rough))
+    return next(m * power for m in (1, 2, 2.5, 5, 10) if m * power >= rough * 0.999)

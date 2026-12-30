@@ -71,6 +71,7 @@ class Judged:
 class CableSaved:
     ok: bool
     readings: dict[str, float]
+    trace_code: str = ""
 
 
 @dataclass(frozen=True)
@@ -421,7 +422,7 @@ class TestEngine:
                 )
             )
             return
-        self._emit(CableSaved(True, readings))
+        self._emit(CableSaved(True, readings, saved.trace_code))
 
         if self._setup.cable_template is not None:
             self._label_and_scan(saved, readings, when)
