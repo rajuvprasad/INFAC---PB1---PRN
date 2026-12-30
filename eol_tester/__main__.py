@@ -24,6 +24,7 @@ def run(context: AppContext) -> None:
 def create_admin(context: AppContext) -> None:
     from .data.employees import Employee
 
+    context.employees.active()  # fails here, before any question, if the database is not ready
     number = input("Employee number: ").strip()
     name = input("Full name: ").strip()
     if not number or not name:
@@ -86,6 +87,8 @@ def main() -> None:
         else:
             run(context)
     except db.Error as error:
+        if error.errno == 1049:  # unknown database
+            sys.exit(f"The database '{config.database.name}' does not exist yet. Create it with: init-db")
         sys.exit(f"MySQL: {error}\nCheck the [database] section of {config.path}.")
 
 
