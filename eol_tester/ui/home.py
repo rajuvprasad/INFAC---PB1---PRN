@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import threading
+import tkinter as tk
+from datetime import date
+from tkinter import messagebox, ttk
+
+from .. import db, reports
+from .app import App, Screen, load_image
+
+
+class HomeScreen(Screen):
+    _start_checks_done = False
+
+    def __init__(self, app: App):
+        super().__init__(app)
+        ready = self.context.config.is_station_ready
+        tiles = ttk.Frame(self)
+        tiles.pack(pady=(6, 14))
+        for column, (text, command, needs_setup) in enumerate(
+            (
+                ("Test", self._open_test, True),
+                ("Work data", self._open_work_data, True),
+                ("Lot labels", self._open_lot_labels, False),
+                ("Model settings", self._open_model_settings, True),
+                ("Port settings", self._open_ports, True),
+                ("Admin", self._open_admin, False),
+                ("Support", self._show_support, False),
+            )
+        ):
+            style = "Primary.TButton" if text == "Test" else "TButton"
+            tile = ttk.Button(tiles, text=text, command=command, style=style, padding=(20, 16))
+            tile.grid(row=0, column=column, padx=6)
+            if needs_setup and not ready:
+                tile.state(["disabled"])
+        if not ready:
+            ttk.Label(
+                self,
+                text="Set the machine ID and both archive folders in Admin to unlock testing.",
+                style="Bold.TLabel",
+            ).pack(pady=(0, 10))
+        self._picture = load_image("welcome.jpg", 1000, 540)
+        ttk.Label(self, image=self._picture).pack(expand=True)
+
+    def on_show(self) -> None:
+        if HomeScreen._start_checks_done:
+            return
+        try:
+            self._check_clock()
+            HomeScreen._start_checks_done = True
+        except db.Error as error:
+            messagebox.showerror(
+                "Database",
+                f"Cannot reach the MySQL database.\n\n{error}\n\n"
+                f"Check the [database] section of {self.context.config.path}.\n"
+                "On a new installation, run: python -m eol_tester init-db",
+                parent=self,
+            )
+            return
+        if self.context.config.is_station_ready:
+            threading.Thread(target=self._copy_old_records, daemon=True).start()
+
+    def _check_clock(self) -> None:
+        days = self.context.records.days_since_last_test(date.today())
+        if days is None:
+            return
+        if days < 0:
+            messagebox.showerror(
+                "System date",
+                "The system date is earlier than the last test. Please consult the Line Supervisor"
+                " and Line Quality Incharge. The application will close now.",
+                parent=self,
+            )
+            self.app.after_idle(self.app.destroy)
+        elif days > 2:
+            messagebox.showwarning(
+                "Last test",
+                f"The last test was {days} days ago. Please consult the Line Supervisor and Line"
+                " Quality Incharge before you proceed with testing.",
+                parent=self,
+            )
+
+    def _copy_old_records(self) -> None:
+        # Runs beside the screen; a failed copy is retried at the next start.
+        try:
+            reports.copy_old_records(self.context.records, self.context.config, date.today())
+        except (db.Error, OSError) as error:
+            print(f"Old records were not copied to the archive folders: {error}")
+
+    # ----- navigation -----
+
+    def _open_test(self) -> None:
+        from .test_console import TestScreen
+
+        self.app.show(TestScreen)
+
+    def _open_work_data(self) -> None:
+        from .work_data import WorkDataScreen
+
+        self.app.show(WorkDataScreen)
+
+    def _open_lot_labels(self) -> None:
+        from .lot_labels import LotLabelsScreen
+
+        self.app.show(LotLabelsScreen)
+
+    def _open_model_settings(self) -> None:
+        from .model_settings import ModelSettingsScreen
+
+        self.app.show(ModelSettingsScreen)
+
+    def _open_ports(self) -> None:
+        from .port_settings import PortSettingsScreen
+
+        self.app.show(PortSettingsScreen)
+
+    def _open_admin(self) -> None:
+        from .admin import AdminScreen
+
+        self.app.show(AdminScreen)
+
+    def _show_support(self) -> None:
+        window = tk.Toplevel(self)
+        window.title("Support")
+        window.transient(self.app)
+        window.resizable(False, False)
+        window.picture = load_image("support.jpg", 574, 290)
+        ttk.Label(window, image=window.picture).pack(padx=16, pady=16)
