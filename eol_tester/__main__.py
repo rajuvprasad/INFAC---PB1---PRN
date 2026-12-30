@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+from pathlib import Path
 
 from . import db
 from .config import Config
@@ -36,6 +37,23 @@ def create_admin(context: AppContext) -> None:
     print(f"Employee {number} can now log in.")
 
 
+def import_access(context: AppContext, path: Path, skip_rejected: bool) -> None:
+    from .import_access import AccessFile, ImportFailed, import_all
+
+    try:
+        source = AccessFile(path, getpass.getpass("Password of the Access file: "))
+        context.database.create_schema()
+        report = import_all(source, context.database, skip_rejected=skip_rejected)
+    except ImportFailed as error:
+        sys.exit(str(error))
+    for table, count in report.copied.items():
+        print(f"{table:<28}{count:>8} rows")
+    for table, columns in report.ignored_columns.items():
+        print(f"Not needed any more, left out of {table}: {', '.join(columns)}")
+    for row in report.rejected:
+        print(f"Skipped: {row}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m eol_tester", description="End-of-line cable tester")
     commands = parser.add_subparsers(dest="command", metavar="command")
@@ -43,6 +61,11 @@ def main() -> None:
     commands.add_parser("init-db", help="create the MySQL database and tables")
     commands.add_parser("create-admin", help="add an employee who can log in")
     commands.add_parser("demo", help="try the application with a simulated machine and its own database")
+    access = commands.add_parser("import-access", help="copy the data of the C# application (Windows only)")
+    access.add_argument("file", type=Path, help="the eol.accdb file")
+    access.add_argument(
+        "--skip-rejected", action="store_true", help="import the rest if MySQL cannot take some rows"
+    )
     arguments = parser.parse_args()
 
     config = Config.load()
@@ -58,6 +81,8 @@ def main() -> None:
             print(f"Database '{config.database.name}' is ready on {config.database.host}.")
         elif arguments.command == "create-admin":
             create_admin(context)
+        elif arguments.command == "import-access":
+            import_access(context, arguments.file, arguments.skip_rejected)
         else:
             run(context)
     except db.Error as error:

@@ -3,3 +3,5 @@ pymodbus>=3.10,<4
 pyserial>=3.5
 pillow>=11.0
 pywin32>=306; sys_platform == "win32"
+# Only for "import-access", on the Windows PC that has the old Access file:
+# pyodbc>=5.1
