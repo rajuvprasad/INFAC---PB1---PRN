@@ -155,6 +155,43 @@ def test_typing_by_hand_waits_for_enter(app, scans):
     assert received == ["started", "123"]
 
 
+def test_moving_on_to_the_next_model(app, dialogs, tmp_path):
+    screen = start_session(app)
+    screen._simulate(good=False)
+    wait_until(app, lambda: screen.ready_count == 1)
+    screen._simulate(good=True)
+    wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+    assert screen._next.instate(["disabled"])  # not in the middle of a cable
+    screen._simulate_scan(screen._last_trace_code)
+    wait_until(app, lambda: screen.ready_count == 2)
+
+    screen._next.invoke()
+    assert screen._message.cget("text") == "Please validate the NG cable"
+    screen._simulate(good=True)
+    wait_until(app, lambda: screen.ready_count == 3)
+    assert app._screen is screen
+    screen._simulate(good=False)
+    wait_until(app, lambda: app._screen is not screen)
+
+    # The old part is closed properly, and the new screen starts with the employee code.
+    assert [lot.size for lot in app.context.lots.for_part("CBL-1001", date.today())] == [1]
+    assert any("ending label" in text for text in dialogs)
+    following = app._screen
+    assert isinstance(following, TestScreen) and not following._employee.instate(["disabled"])
+    following._check_employee("1234")
+    following._employee.text.set("1234")
+    following._start_session("B2")
+    assert "CBL-2002" in following._part_name.cget("text")
+    app.show_home()
+
+
+def test_a_wrong_alc_code_can_be_changed_before_production(app, dialogs):
+    screen = start_session(app)
+    screen._next.invoke()
+    assert isinstance(app._screen, TestScreen) and app._screen is not screen
+    assert not any("ending label" in text for text in dialogs)
+
+
 def test_unknown_employee_and_alc_code_are_refused(app):
     app.show(TestScreen)
     screen = app._screen

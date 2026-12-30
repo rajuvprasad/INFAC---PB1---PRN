@@ -92,6 +92,11 @@ class LotChanged:
 
 
 @dataclass(frozen=True)
+class EndingValidated:
+    """The machine rejected the ending NG cable; the session can be closed."""
+
+
+@dataclass(frozen=True)
 class ReadyForCable:
     """The previous result is cleared and the next cable can be tested."""
 
@@ -213,8 +218,18 @@ class TestEngine:
         self._faults: dict[str, str] = {}
         self._threads: list[threading.Thread] = []
         self.production_started = False
+        self._ending = False
 
     # ----- called by the screen -----
+
+    @property
+    def expects_ng_cable(self) -> bool:
+        """Work on a part starts and ends with a cable that is known to be bad."""
+        return self._ending or not self.production_started
+
+    def validate_ending(self) -> None:
+        """Take the next cable as the known bad one that ends the work on this part."""
+        self._ending = True
 
     def start(self) -> None:
         """Connect to the machine and begin. Raises RigError or db.Error."""
@@ -358,21 +373,27 @@ class TestEngine:
                 self._finish_cable()
 
     def _finish_cable(self) -> None:
+        ending = self._ending  # decided now, even if the operator asks for it during this cable
         when = self._clock()
         readings = self._readings.snapshot()
         results = evaluate(self._setup.model.specs, readings)
         ok = all(result.ok for result in results)
         self._emit(Judged(results, ok))
 
-        if not self.production_started:
+        if ending:
+            self._check_ending_cable(ok)
+        elif not self.production_started:
             self._check_ng_cable(ok, when)
         elif ok:
             self._accept(readings, when)
         else:
             self._reject(readings, when)
 
-        if not ok or not self.production_started:
+        if not ok or ending or not self.production_started:
             self._stop.wait(self._timings.ng_hold)
+        if ending and not ok:
+            self._stop.set()
+            self._emit(EndingValidated())
         self._prepare_next()
 
     def _prepare_next(self) -> None:
@@ -406,6 +427,12 @@ class TestEngine:
             )
         )
         self._wait_for(self._acknowledged)
+
+    def _check_ending_cable(self, ok: bool) -> None:
+        if ok:
+            self._emit(Message("NG validation NOT OK, please repeat the NG validation"))
+        else:
+            self._emit(Message("NG validation successful"))
 
     def _reject(self, readings: dict[str, float], when: datetime) -> None:
         try:

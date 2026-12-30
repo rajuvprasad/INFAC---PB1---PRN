@@ -375,6 +375,39 @@ def test_a_lost_plc_is_reported_once_and_recovers(session):
     assert session.wait(ev.RigFault).text == ""
 
 
+def test_a_part_ends_with_a_rejected_ng_cable(session):
+    session.start_production()
+    session.good_cable()
+    session.engine.validate_ending()
+    assert session.engine.expects_ng_cable
+
+    session.measure(15.0, 0.0, 0.0)  # a good cable does not prove anything
+    assert "NOT OK" in session.wait(ev.Message).text
+    session.wait(ev.ReadyForCable)
+    session.measure(99.0, 0.0, 0.0)
+    assert session.wait(ev.Message).text == "NG validation successful"
+    session.wait(ev.EndingValidated)
+
+    session.engine.stop()
+    assert session.engine.close() == []
+    assert (PROGRAM, False) in session.rig.writes
+    assert len(session.rows()) == 1  # validation cables are not production
+    assert len(session.paper.texts("LOT")) == 1
+
+
+def test_asking_for_the_next_model_during_a_scan_finishes_that_cable_first(session):
+    session.start_production()
+    session.measure(15.0, 0.1, -0.1)
+    session.wait(ev.ScanWindow, is_open=True)
+    session.engine.validate_ending()
+    session.engine.submit_scan(session.paper.texts("CABLE")[-1].split("|")[1])
+    assert session.wait(ev.ScanRecorded).result == "OK"
+    session.wait(ev.ReadyForCable)
+    session.measure(99.0, 0.0, 0.0)
+    session.wait(ev.EndingValidated)
+    assert len(session.rows()) == 1
+
+
 def test_stopping_during_a_scan_still_counts_the_saved_cable(session, db):
     session.start_production()
     session.measure(15.0, 0.0, 0.0)

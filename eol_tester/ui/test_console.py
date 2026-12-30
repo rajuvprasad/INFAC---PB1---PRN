@@ -53,6 +53,8 @@ class TestScreen(Screen):
         self._events: queue.Queue[Any] = queue.Queue()
         self._last_trace_code = ""
         self._alert_is_about_scan = False
+        self._closing = False
+        self._ending = False
 
         self.columnconfigure(0, weight=11, uniform="half")
         self.columnconfigure(1, weight=10, uniform="half")
@@ -102,8 +104,13 @@ class TestScreen(Screen):
             side="right", padx=6, pady=4
         )
         self._alert_text.pack(side="left", fill="x", expand=True)
-        self._part_name = ttk.Label(parent, text="Model name - part number", style="Heading.TLabel", anchor="center")
-        self._part_name.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+        part = ttk.Frame(parent)
+        part.grid(row=1, column=0, sticky="ew", pady=(0, 6))
+        self._next = ttk.Button(part, text="Next model", command=self._next_model)
+        self._next.pack(side="right")
+        self._next.state(["disabled"])
+        self._part_name = ttk.Label(part, text="Model name - part number", style="Heading.TLabel", anchor="center")
+        self._part_name.pack(side="left", fill="x", expand=True)
         self._picture = PartPicture(parent)
         self._picture.grid(row=2, column=0, sticky="nsew")
 
@@ -252,6 +259,7 @@ class TestScreen(Screen):
             self._alert("Cannot start", str(error))
             return
         self._engine, self._rig = engine, rig
+        self._next.state(["!disabled"])
         self._alert_bar.grid_remove()
 
     def _show_part(self, setup: SessionSetup) -> None:
@@ -331,6 +339,8 @@ class TestScreen(Screen):
     # ----- engine events -----
 
     def _handle_events(self) -> None:
+        if self._closing:  # what is still in the queue belongs to can_leave()
+            return
         try:
             while True:
                 self._handle(self._events.get_nowait())
@@ -359,7 +369,8 @@ class TestScreen(Screen):
                 if self._alert_is_about_scan:  # it was about the previous cable
                     self._alert_bar.grid_remove()
                 self._show_specs(results)
-                if self._engine.production_started:
+                self._next.state(["disabled"])
+                if not self._engine.expects_ng_cable:
                     self._say("PASS" if ok else "NG", theme.GOOD if ok else theme.BAD)
             case events.CableSaved(ok, readings, trace_code):
                 self._load_chart.add(readings)
@@ -389,12 +400,32 @@ class TestScreen(Screen):
                 self._show_lot(progress)
             case events.ReadyForCable():
                 self._show_specs(None)
-                if self._engine.production_started:
-                    self._say("Ready for the next cable")
-                else:
+                if self._engine.expects_ng_cable:
                     self._say("Please validate the NG cable")
+                else:
+                    self._say("Ready for the next cable")
+                if not self._ending:
+                    self._next.state(["!disabled"])
+            case events.EndingValidated():
+                self.after_idle(self.app.show, TestScreen)
 
     # ----- leaving -----
+
+    def _next_model(self) -> None:
+        """Finish this part and start over with another one."""
+        if not messagebox.askyesno(
+            "Next model", "Do you really want to move on to a different part?", parent=self
+        ):
+            return
+        if not self._engine.production_started:  # nothing to finish
+            self.app.show(TestScreen)
+            return
+        self._ending = True
+        self._engine.validate_ending()
+        # A cable may have been tested while the question was open; its messages come first then.
+        if not self._next.instate(["disabled"]):
+            self._next.state(["disabled"])
+            self._say("Please validate the NG cable")
 
     def can_leave(self) -> bool:
         if self._engine is None:
@@ -403,6 +434,7 @@ class TestScreen(Screen):
         self.update_idletasks()
         engine, self._engine = self._engine, None
         engine.stop()
+        self._closing = True
         if engine.production_started:
             self._print_ending_label(engine)
         problems = engine.close()
