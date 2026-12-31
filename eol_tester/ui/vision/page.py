@@ -374,10 +374,11 @@ def render(parent):
         table_wrap = tk.Frame(pb, bg=PANEL)
         table_wrap.pack(fill="both", expand=True)
 
-        heads = {"part": ("PART NUMBER", 150, "w"), "file": ("MODEL FILE", 150, "w"),
-                 "refs": ("REFS", 60, "center"), "roi": ("TEMPLATE", 115, "center"),
-                 "thresh": ("THRESHOLD", 115, "center"),
-                 "taught": ("TAUGHT", 185, "center"), "status": ("STATUS", 150, "w")}
+        # As wide as their texts, so that the status is seen in the smallest window too.
+        heads = {"part": ("PART NUMBER", 125, "w"), "file": ("MODEL FILE", 110, "w"),
+                 "refs": ("REFS", 48, "center"), "roi": ("TEMPLATE", 84, "center"),
+                 "thresh": ("THRESHOLD", 95, "center"),
+                 "taught": ("TAUGHT", 158, "center"), "status": ("STATUS", 132, "w")}
 
         tree = make_table(table_wrap, heads, stretch=("part", "file", "status"))
 
@@ -706,10 +707,10 @@ def render(parent):
 
         s_wrap = tk.Frame(sp, bg=PANEL)
         s_wrap.pack(fill="both", expand=True)
-        s_heads = {"part": ("PART NUMBER", 150, "w"), "cable": ("CABLE", 110, "center"),
-                   "stripes": ("STRIPES", 200, "w"), "groups": ("GROUPS", 70, "center"),
-                   "size": ("TAUGHT AT", 110, "center"), "taught": ("TAUGHT", 170, "center"),
-                   "status": ("STATUS", 150, "w")}
+        s_heads = {"part": ("PART NUMBER", 120, "w"), "cable": ("CABLE", 65, "center"),
+                   "stripes": ("STRIPES", 130, "w"), "groups": ("GROUPS", 69, "center"),
+                   "size": ("TAUGHT AT", 92, "center"), "taught": ("TAUGHT", 158, "center"),
+                   "status": ("STATUS", 125, "w")}
         stripe_tree = make_table(s_wrap, s_heads, stretch=("part", "stripes", "status"))
 
         s_detail = tk.Frame(sp, bg=PANEL, height=34)
@@ -854,10 +855,10 @@ def render(parent):
 
         o_wrap = tk.Frame(op, bg=PANEL)
         o_wrap.pack(fill="both", expand=True)
-        o_heads = {"part": ("PART NUMBER", 150, "w"), "a": ("A CAP (mm)", 140, "center"),
-                   "b": ("B FOAM (mm)", 140, "center"), "side": ("CAP AT", 80, "center"),
-                   "size": ("TAUGHT AT", 110, "center"), "taught": ("TAUGHT", 170, "center"),
-                   "status": ("STATUS", 150, "w")}
+        o_heads = {"part": ("PART NUMBER", 120, "w"), "a": ("A CAP (mm)", 100, "center"),
+                   "b": ("B FOAM (mm)", 106, "center"), "side": ("CAP AT", 64, "center"),
+                   "size": ("TAUGHT AT", 92, "center"), "taught": ("TAUGHT", 158, "center"),
+                   "status": ("STATUS", 128, "w")}
         o_tree = make_table(o_wrap, o_heads, stretch=("part", "status"))
 
         o_detail = tk.Frame(op, bg=PANEL, height=34)

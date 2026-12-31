@@ -235,6 +235,23 @@ def test_the_page(app, cameras):  # noqa: F811
     wait_until(app, page.says("Camera 0 not responding"))
 
 
+def test_the_tables_fit_the_smallest_window(app, cameras):  # noqa: F811
+    from eol_tester.ui.vision.page import VisionSettingsScreen
+
+    app.show(VisionSettingsScreen)
+    app.attributes("-fullscreen", False)
+    app.state("normal")
+    app.geometry("1180x700")
+    page = Dialog(app._screen)
+    for tab in ("Object", "Optical Measurement", "Stripes"):
+        next(label for label in page.all("Label") if label.cget("text") == tab).event_generate("<Button-1>")
+        app.update()
+        tables = [table for table in page.all("Treeview") if table.winfo_ismapped()]
+        assert app.winfo_width() == 1180 and len(tables) == 1
+        widths = [tables[0].column(column, "width") for column in tables[0].cget("columns")]
+        assert sum(widths) <= tables[0].winfo_width(), tab
+
+
 def test_a_camera_is_only_switched_off_on_purpose(app, cameras, dialogs):  # noqa: F811
     from eol_tester.ui.vision.page import VisionSettingsScreen
 
