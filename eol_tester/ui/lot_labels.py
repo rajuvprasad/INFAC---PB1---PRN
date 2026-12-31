@@ -7,19 +7,18 @@ from .. import labels
 from ..domain import LotLabel, LotSettings
 from ..printing import PrintError
 from ..station_files import StationFileError
-from .app import App, Screen, add_back_button
-from .widgets import Column, DateField, Table, confirm, labelled, set_enabled
+from .app import App, PageBar, Screen
+from .widgets import Card, Column, DateField, Table, confirm, labelled, set_enabled
 
 
 class LotLabelsScreen(Screen):
     title = "Lot labels"
+    about = "Set how many cables make a lot, and print a lot label again."
 
     def __init__(self, app: App):
         super().__init__(app)
         self._lots: list[LotLabel] = []
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
+        PageBar(self)
         self._build_settings()
         self._build_reprint()
 
@@ -29,8 +28,9 @@ class LotLabelsScreen(Screen):
     # ----- settings per part -----
 
     def _build_settings(self) -> None:
-        box = ttk.LabelFrame(self, text="LOT LABEL SETTINGS", padding=12)
-        box.pack(fill="x", pady=(0, 10))
+        card = Card(self, "Lot size and label", "Choose a part to see its settings.")
+        card.pack(fill="x", pady=(0, 12))
+        box = card.body
         labelled(box, "Part number", 0, 0)
         self._part = ttk.Combobox(
             box, state="readonly", width=24,
@@ -50,7 +50,7 @@ class LotLabelsScreen(Screen):
         try:
             self._template.configure(values=self.context.files.lot_label_templates())
         except StationFileError as error:
-            ttk.Label(box, text=f"{error}.", style="Muted.TLabel").grid(
+            ttk.Label(box, text=f"{error}.", style="Card.Muted.TLabel").grid(
                 row=1, column=0, columnspan=7, sticky="w", padx=8
             )
 
@@ -87,10 +87,11 @@ class LotLabelsScreen(Screen):
     # ----- finding and reprinting -----
 
     def _build_reprint(self) -> None:
-        box = ttk.LabelFrame(self, text="PRINTED LOTS", padding=12)
-        box.pack(fill="both", expand=True)
-        search = ttk.Frame(box)
-        search.pack(fill="x", pady=(0, 8))
+        card = Card(self, "Closed lots", "Click a lot to print its label again. Lots in red have not been printed.")
+        card.pack(fill="both", expand=True)
+        box = card.body
+        search = ttk.Frame(box, style="Body.TFrame")
+        search.pack(fill="x", pady=(0, 10))
         labelled(search, "Date", 0, 0)
         self._day = DateField(search, date.today(), latest=date.today(), on_change=self._load_parts)
         self._day.grid(row=0, column=1)
@@ -113,6 +114,7 @@ class LotLabelsScreen(Screen):
                 Column("employee_code", "EMPLOYEE CODE", 110),
             ],
             on_select=lambda _: set_enabled([self._print], True),
+            empty="No lots were closed on this day.",
         )
         self._table.pack(fill="both", expand=True)
 
