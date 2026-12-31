@@ -5,7 +5,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from .. import theme
+from .. import shapes, theme
 
 APP_BG = theme.BACKGROUND
 SURFACE = theme.SURFACE
@@ -36,10 +36,15 @@ BUTTON_STYLES = {
 def setup(master: tk.Misc) -> None:
     """Styles only these screens use, on top of theme.setup()."""
     style = ttk.Style(master)
-    style.configure("Good.TButton", background=theme.GOOD, foreground="#ffffff", bordercolor=theme.GOOD)
-    style.map("Good.TButton", background=[("disabled", "#b5d6be"), ("active", "#156b2e")],
-              foreground=[("disabled", "#ffffff")])  # fmt: skip
-    style.configure("Bad.TButton", foreground=theme.BAD)
+    if "Good.TButton.box" not in style.element_names():  # they are made once for the whole window
+        shapes.add_button(
+            master, "Good.TButton", fill=theme.GOOD, text="#ffffff", line=theme.GOOD, hover="#156b2e",
+            pressed="#0f5423", off_fill="#b5d6be", off_text="#ffffff", focus=theme.INK,
+        )  # fmt: skip
+        shapes.add_button(
+            master, "Bad.TButton", fill=theme.SURFACE, text=theme.BAD, line="#dba9a9", hover="#fbeaea",
+            pressed="#f5d5d5", off_fill="#e9edf1", off_text="#98a2ac", off_line=theme.LINE, focus=theme.BAD,
+        )  # fmt: skip
     style.configure("Horizontal.TScale", background=ACCENT_FILL, troughcolor=SUBTLE, bordercolor=BORDER)
     style.map("Horizontal.TScale", background=[("disabled", BORDER), ("active", ACCENT)])
     for name, background in (("Page.TCheckbutton", APP_BG), ("Card.TCheckbutton", SURFACE)):

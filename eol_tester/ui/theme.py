@@ -5,6 +5,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import font, ttk
 
+from . import shapes
+
 BACKGROUND = "#eef1f4"
 SURFACE = "#ffffff"
 INK = "#1c2430"
@@ -12,6 +14,7 @@ MUTED = "#5c6773"
 LINE = "#cfd6dd"
 BRAND = "#c4161c"
 BRAND_DARK = "#9c1015"
+ACCENT = "#2b6a9b"  # what has the keyboard focus, and links
 
 IDLE = "#4a90c4"
 GOOD = "#1c8a3c"
@@ -57,16 +60,17 @@ def setup(root: tk.Tk) -> None:
     style.configure("Machine.TLabel", background=SURFACE, foreground=BRAND, font="EolTitle")
     style.configure("Footer.TLabel", foreground=MUTED, font="EolSmall")
 
-    style.configure("TButton", padding=(12, 6), width=-6, background=SURFACE, bordercolor=LINE)
-    style.map("TButton", background=[("disabled", BACKGROUND), ("active", "#e3e8ed")],
-              foreground=[("disabled", "#a0a8b0")])  # fmt: skip
-    style.configure("Primary.TButton", background=BRAND, foreground="#ffffff", bordercolor=BRAND)
-    style.map(
-        "Primary.TButton",
-        background=[("disabled", "#d9b3b4"), ("active", BRAND_DARK)],
-        foreground=[("disabled", "#ffffff")],
-    )
-    style.configure("Tile.TButton", padding=(18, 22), font="EolLarge")
+    # The background is only seen behind the round corners.
+    style.configure("TButton", padding=(14, 7), width=-6, background=BACKGROUND)
+    style.map("TButton", background=[("disabled", BACKGROUND), ("active", BACKGROUND)])
+    shapes.add_button(
+        root, "TButton", fill=SURFACE, text=INK, line="#bcc5ce", hover="#e6ebf0", pressed="#d5dce3",
+        off_fill="#e9edf1", off_text="#98a2ac", off_line=LINE, focus=ACCENT,
+    )  # fmt: skip
+    shapes.add_button(
+        root, "Primary.TButton", fill=BRAND, text="#ffffff", line=BRAND, hover=BRAND_DARK, pressed="#7d0c10",
+        off_fill="#dfb9bb", off_text="#ffffff", focus=INK,
+    )  # fmt: skip
 
     for field in ("TEntry", "TCombobox", "TSpinbox"):
         style.configure(field, fieldbackground=SURFACE, padding=5, bordercolor=LINE)
