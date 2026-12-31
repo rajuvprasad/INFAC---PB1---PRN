@@ -41,15 +41,24 @@ class LineChart(tk.Canvas):
         self._colours = dict(zip(series, SERIES_COLOURS))
         self._visible = list(series)
         self._limits = limits
+        self._allowed: dict[str, tuple[float, float]] = {}  # the lowest and highest good value of a series
         self._points: deque[dict[str, float]] = deque(maxlen=capacity)
         self._first_number = 1
         self.bind("<Configure>", lambda _: self.redraw())
         self.bind("<Motion>", self._hover)
         self.bind("<Leave>", lambda _: self.delete("hover"))
 
-    def show_series(self, names: list[str]) -> None:
+    def show_series(self, names: list[str], allowed: dict[str, tuple[float, float]] | None = None) -> None:
+        """`allowed` holds the lowest and the highest good value of a series."""
         self._visible = [name for name in self._colours if name in names]
+        self._allowed = allowed or {}
         self.redraw()
+
+    @property
+    def _shared_limits(self) -> tuple[float, float] | None:
+        """The limits, if all series have the same. Several pairs would only be confusing."""
+        pairs = {self._allowed.get(name) for name in self._visible}
+        return pairs.pop() if len(pairs) == 1 else None
 
     def load(self, points: list[dict[str, float]]) -> None:
         self._points.clear()
@@ -78,6 +87,7 @@ class LineChart(tk.Canvas):
             if (value := self._value(point, name)) is not None
         ]
         low, high = self._limits or (0.0, 1.0)
+        values += self._shared_limits or ()
         low, high = min([low, *values]), max([high, *values])
         lines = min(max((self.winfo_height() - TOP - BOTTOM) // 20, 1), 4)
         step = _nice_step((high - low) / lines)
@@ -112,6 +122,10 @@ class LineChart(tk.Canvas):
             y = self._y(value)
             self.create_line(LEFT, y, width - RIGHT, y, fill=GRID)
             self.create_text(LEFT - 6, y, text=f"{value:.{decimals}f}", anchor="e", fill=MUTED, font=FONT)
+
+        for value in self._shared_limits or ():
+            y = self._y(value)
+            self.create_line(LEFT, y, width - RIGHT, y, fill=theme.BAD, dash=(5, 4))
 
         if not self._points:
             self.create_text(width / 2, height / 2, text="No cables tested yet", fill=MUTED, font=FONT)

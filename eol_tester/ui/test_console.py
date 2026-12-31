@@ -283,8 +283,9 @@ class TestScreen(Screen):
             shown.add("CAM2")
         self._cables.show_columns(shown)
         points = self.context.records.recent_readings(model.part_number, date.today())
+        limits = {spec.device: (spec.normal_min, spec.normal_max) for spec in model.specs}
         for chart in (self._load_chart, self._length_chart):
-            chart.show_series([d for d in DEVICES if d in used])
+            chart.show_series([d for d in DEVICES if d in used], limits)
             chart.load(points)
         self._show_cables()
         self._show_cameras(cameras)
