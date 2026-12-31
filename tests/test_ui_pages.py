@@ -10,6 +10,7 @@ from eol_tester.ui import admin, curtain
 from eol_tester.ui.app import Screen
 from eol_tester.ui.home import HomeScreen
 from eol_tester.ui.lot_labels import LotLabelsScreen
+from eol_tester.ui.manual import ManualScreen
 
 from .test_ui import app, dialogs, wait_until  # noqa: F401 - the fixtures
 
@@ -111,3 +112,19 @@ def test_a_page_that_fails_leaves_the_main_menu_in_view(pages):
         pages.show(Failing)
     wait_until(pages, lambda: isinstance(pages._screen, HomeScreen) and not is_closed(pages))
     assert is_in_view(pages) and pages._screen.winfo_viewable()
+
+
+def test_the_main_menu_is_only_made_again_when_it_has_changed(pages):
+    home = pages._screen
+    pages.show(ManualScreen)
+    pages.update()
+    assert home.winfo_exists() and not home.winfo_ismapped()
+    pages.show_home()
+    pages.update()
+    assert pages._screen is home and home.winfo_viewable()
+
+    pages.show(ManualScreen)
+    pages.context.config.machine_id = ""
+    pages.show_home()
+    assert pages._screen is not home and not home.winfo_exists()
+    assert pages._screen._tiles["Test"].instate(["disabled"])

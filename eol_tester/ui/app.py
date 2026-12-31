@@ -41,7 +41,11 @@ class Screen(ttk.Frame):
         self.context = app.context
 
     def on_show(self) -> None:
-        """Called once the screen is visible."""
+        """Called every time the screen is shown, once it has its size."""
+
+    def can_return(self) -> bool:
+        """Return True to be hidden instead of destroyed, and shown again as it is."""
+        return False
 
     def can_leave(self) -> bool:
         """Return False to stay on this screen."""
@@ -58,6 +62,7 @@ class App(tk.Tk):
         self.geometry(f"{min(width, 1900)}x{min(height - 80, 1000)}+0+0")
         theme.setup(self)
         self._screen: Screen | None = None
+        self._hidden: dict[type[Screen], Screen] = {}
         self.login: tk.Misc | None = None  # the login page, while a screen waits for it
         self._fills_screen = False
         self.bind("<F11>", lambda _: self._switch_borders())
@@ -118,13 +123,21 @@ class App(tk.Tk):
             if not self._screen.can_leave():
                 return
             self.curtain.close()
-            self._screen.destroy()
+            if self._screen.can_return():
+                self._screen.pack_forget()
+                self._hidden[type(self._screen)] = self._screen
+            else:
+                self._screen.destroy()
             self._screen = None
         self._title.configure(text=screen_class.title or "End of line tester")
         self._machine.configure(text=self.context.config.machine_id or "not set")
         self._borders.show(screen_class.has_borders or not self._fills_screen)
+        hidden = self._hidden.pop(screen_class, None)
+        if hidden and not hidden.can_return():
+            hidden.destroy()
+            hidden = None
         try:
-            self._screen = screen_class(self)
+            self._screen = hidden or screen_class(self)
             self._screen.pack(fill="both", expand=True)
             self.update_idletasks()
             self._screen.on_show()

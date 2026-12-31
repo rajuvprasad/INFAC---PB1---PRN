@@ -19,7 +19,7 @@ class HomeScreen(Screen):
 
     def __init__(self, app: App):
         super().__init__(app)
-        ready = self.context.config.is_station_ready
+        self._was_ready = ready = self.context.config.is_station_ready
         self._notice = ttk.Label(self, style="Bold.TLabel", foreground=theme.BAD, wraplength=1000, justify="center")
         if not ready:
             tk.Label(
@@ -64,6 +64,10 @@ class HomeScreen(Screen):
         self._welcome = tk.Label(self._body, background=theme.BACKGROUND, borderwidth=0)
         self._welcome.grid(row=0, rowspan=3, column=1, sticky="nsew", padx=(20, 0))
         self._welcome.bind("<Configure>", self._fit_picture)
+        self._watch_copy()
+
+    def can_return(self) -> bool:
+        return self._was_ready == self.context.config.is_station_ready
 
     def _fit_picture(self, event: tk.Event) -> None:
         """The picture takes the space beside the tiles."""
@@ -74,7 +78,6 @@ class HomeScreen(Screen):
             self._welcome.configure(image=self._picture)
 
     def on_show(self) -> None:
-        self._watch_copy()
         if HomeScreen._start_checks_done:
             return
         try:
