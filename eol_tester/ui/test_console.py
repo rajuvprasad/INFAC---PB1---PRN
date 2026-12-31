@@ -285,12 +285,16 @@ class TestScreen(Screen):
     # ----- starting -----
 
     def _check_employee(self, code: str) -> None:
+        """Those registered in Admin may test, and those in the station's own list."""
+        registered = self.context.employees.registered_number(code)
         try:
-            allowed = self.context.files.employee_codes()
+            allowed = registered or code in self.context.files.employee_codes()
         except StationFileError as error:
-            self._alerts.add("Employee codes", f"{error}.")
+            self._alerts.add(
+                "Not authorized", f"Employee code {code} is not registered in Admin, and {error}."
+            )
             return
-        if code not in allowed:
+        if not allowed:
             self._employee.clear()
             self._alerts.add(
                 "Not authorized",
@@ -299,6 +303,8 @@ class TestScreen(Screen):
             return
         self._alerts.clear()
         self._employee.lock()
+        if registered:
+            self._employee.text.set(registered)
         self._alc.open()
         self._say("Scan the ALC code")
 

@@ -233,6 +233,32 @@ def test_a_wrong_alc_code_can_be_changed_before_production(app, dialogs):
     assert not any("ending label" in text for text in dialogs)
 
 
+def test_registered_employees_can_test(app, tmp_path):
+    employees = app.context.employees
+    employees.add(Employee("E100", "New person"), "secret")
+    app.show(TestScreen)
+    screen = app._screen
+    screen._employee.text.set("e100")
+    screen._employee.submit()
+    assert screen._employee.get() == "E100" and not screen._alerts.texts
+    screen._start_session("A1")
+    assert screen._setup.employee_code == "E100"
+    app.show_home()
+
+    employees.deactivate("E100")
+    app.show(TestScreen)
+    app._screen._check_employee("E100")
+    assert "NOT AUTHORIZED" in app._screen._alerts.texts[0]
+    app.show_home()
+
+    app.context.files = StationFiles(tmp_path)  # without a list, those who are registered can still test
+    app.show(TestScreen)
+    app._screen._check_employee("1234")
+    assert "EmployeeCodes.txt" in app._screen._alerts.texts[0] and app._screen._alc.instate(["disabled"])
+    app._screen._check_employee("demo")
+    assert app._screen._alc.instate(["!disabled"])
+
+
 def test_unknown_employee_and_alc_code_are_refused(app):
     app.show(TestScreen)
     screen = app._screen

@@ -11,7 +11,7 @@ If **Test** is grey, the machine ID or the archive folders are not set. See *Adm
 ## Testing cables
 
 1. Click **Test**.
-2. Enter your **employee code** in the yellow box at the bottom right. Only codes approved for this machine are accepted.
+2. Enter your **employee code** in the yellow box at the bottom right. This is your employee number, as registered in *Admin*.
 3. Scan the **ALC code** of the part into the blue box beside it. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
 4. The message says **Please validate the NG cable**. Put in a cable that is known to be bad, and start the machine: press its start button, or click the green **START** at the top right. This proves that the machine can find a bad cable.
 5. If the machine rejects it, a starting label is printed. Paste it in the log book and click **OK**. If the machine accepts it, repeat the validation.
@@ -84,7 +84,7 @@ If the ending label does not print, check the printer and click **Retry**.
 
 ## Solving problems
 
-- **Not authorized**: the employee code is not in the list for this machine. Ask the supervisor.
+- **Not authorized**: the employee code is not registered in *Admin*, or the employee was deleted there. Ask the supervisor.
 - **No part has the ALC code**: scan again. If it stays, the part is not set up in *Model settings*.
 - **Has no lot label settings**: set the lot size of the part in *Lot labels*.
 - **No port is set** or **cannot open** a port: check the cable, then the port in *Port settings*. Another program may be using the port.
@@ -156,6 +156,6 @@ You need a login.
 
 - **Machine ID**: three characters. The last one is part of every traceability code.
 - **Archive folders**: two different folders for the copies of old results, for example on two different disks.
-- **Employees**: people who can log in to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
+- **Employees**: people who can test cables with their employee number, and log in with their password to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
 
-The employee codes for testing are a separate list, in the file *EmployeeCodes.txt* in the folder *station_files*.
+The file *EmployeeCodes.txt* in the folder *station_files* can hold more codes, for people who only test cables and must not log in. Whoever must not test any more has to be taken out of both.

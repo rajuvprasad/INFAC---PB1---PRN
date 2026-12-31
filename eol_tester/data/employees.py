@@ -26,7 +26,7 @@ def _employee(row: Row) -> Employee:
 
 
 class Employees:
-    """People who can sign in to the Admin and Model Settings screens."""
+    """People who can test cables, and sign in to the Admin and Model Settings screens."""
 
     def __init__(self, db: Database):
         self._db = db
@@ -40,6 +40,12 @@ class Employees:
     def exists(self, number: str) -> bool:
         return bool(
             self._db.value("SELECT COUNT(*) FROM EMPLOYEE_INFO WHERE EMPLOYEE_NUMBER = %s", (number,))
+        )
+
+    def registered_number(self, code: str) -> str | None:
+        """The number as it was registered, for a code typed in any case. None if nobody active has it."""
+        return self._db.value(
+            "SELECT EMPLOYEE_NUMBER FROM EMPLOYEE_INFO WHERE EMPLOYEE_NUMBER = %s AND IS_ACTIVE", (code,)
         )
 
     def check_password(self, number: str, password: str) -> bool:

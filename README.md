@@ -83,7 +83,7 @@ templates. Lists are separated by commas. PLC addresses are hexadecimal after th
 
 | File | Content |
 | --- | --- |
-| `EmployeeCodes.txt` | Codes that may operate the machine |
+| `EmployeeCodes.txt` | Codes that may operate the machine, besides the employees registered in **Admin** |
 | `InputSensors.txt` | PLC inputs of the fixture sensors, in the order of the 16 sensor labels |
 | `ProcessStatus.txt` | 11 coils: auto, home, 1st pull OK, 1st pull NG, 2nd pull OK, 2nd pull NG, result OK, result NG, camera OK, camera NG, camera on |
 | `ProgramSelectionInPLC.txt` | Coils that select a part's program; each part uses one |

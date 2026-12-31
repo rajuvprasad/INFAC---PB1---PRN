@@ -40,6 +40,7 @@ def test_employee_lifecycle(db):
     employees = Employees(db)
     employees.add(Employee("E1", "Asha"), "first")
     assert employees.check_password("E1", "first")
+    assert employees.registered_number("e1") == "E1" and employees.registered_number("E2") is None
 
     employees.update(Employee("E1", "Asha R", department="QA"))
     assert employees.check_password("E1", "first"), "editing details must not change the password"
@@ -52,6 +53,7 @@ def test_employee_lifecycle(db):
     employees.deactivate("E1")
     assert employees.active() == []
     assert not employees.check_password("E1", "second")
+    assert employees.registered_number("E1") is None
     assert employees.exists("E1")
 
 
