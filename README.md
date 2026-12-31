@@ -16,7 +16,7 @@ python main.py demo
 
 This opens the full application with a simulated machine, sample parts and its own database
 (the configured name plus `_demo`). Log in as `demo` / `demo`. In **Test**, enter employee code
-`1234` and ALC code `A1`, then use the *Simulate* buttons. The first cable of a session must be a bad
+`1234` and ALC code `A1`, then click **START** or use the *Simulate* buttons. The first cable of a session must be a bad
 one; that is how the machine is validated. Labels are written to `demo/simulated_prints` instead of
 a printer.
 
@@ -94,7 +94,7 @@ templates. Lists are separated by commas. PLC addresses are hexadecimal after th
 | `BarcodePrintFileNames.txt` | Cable label templates to choose from; `NO_BARCODE_PRINT_FILE` means no label |
 | `LotLabelPrintFileNames.txt` | Lot label templates to choose from |
 | `EOL_LOG_BOOK_STARTING_ENTRY.prn`, `EOL_LOG_BOOK_ENDING_ENTRY.prn` | Log book labels printed at the start and end of a session |
-| `PushButtonPLCAddress.txt` | Optional, for [cameras](#cameras): the machine's start button, an input such as `P0007` or a coil such as `M0007` |
+| `PushButtonPLCAddress.txt` | The machine's start button, `M00C`. **START** in **Test** switches this coil on for half a second. With [cameras](#cameras), the pictures are taken when it goes on. An input such as `P0007` works for the pictures only, and then there is no **START** |
 | `VisionResultPLCAddress.txt` | Optional, for [cameras](#cameras): two coils that are switched on when the cameras say OK and NG, such as `M0088,M0089` |
 
 Templates are sent to the printer as they are, after these placeholders are filled in:

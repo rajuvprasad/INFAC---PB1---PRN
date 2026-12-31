@@ -102,10 +102,11 @@ class StationFiles:
     def no_scan_alert_coil(self) -> int:
         return self._coil("AlertOnNoLabelScan.txt")
 
-    # ----- optional: only for stations with cameras -----
+    # ----- optional -----
 
     def push_button(self) -> PushButton | None:
-        """With it, the cameras take their pictures the moment a test is started."""
+        """With it, a test can be started on the screen if it is a coil, and the cameras
+        take their pictures the moment a test is started."""
         text = self._read("PushButtonPLCAddress.txt")
         return PushButton(parse_address(text), text[0].upper() == "M") if text else None
 

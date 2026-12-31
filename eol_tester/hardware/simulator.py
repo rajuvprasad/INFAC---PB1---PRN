@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 import threading
 import time
+from typing import Callable
 
 from ..domain import LOAD_DEVICES, Spec
 from ..station_files import StatusAddresses
@@ -22,6 +23,8 @@ class SimulatedRig:
         self._coils: dict[int, bool] = {status.auto: True, status.home: True, status.camera_on: True}
         self._loads = dict.fromkeys(LOAD_DEVICES, 0.0)
         self._running: threading.Thread | None = None
+        self._start_coil: int | None = None
+        self._on_start: Callable[[], None] = lambda: None
 
     def open(self, callbacks: RigCallbacks) -> None:
         self._callbacks = callbacks
@@ -41,7 +44,13 @@ class SimulatedRig:
 
     def write_coil(self, address: int, on: bool) -> None:
         with self._lock:
+            is_pressed = on and address == self._start_coil and not self._coils.get(address, False)
             self._coils[address] = on
+        if is_pressed:
+            self._on_start()
+
+    def connect_start_button(self, address: int, on_start: Callable[[], None]) -> None:
+        self._start_coil, self._on_start = address, on_start
 
     def close(self) -> None:
         self._callbacks = None

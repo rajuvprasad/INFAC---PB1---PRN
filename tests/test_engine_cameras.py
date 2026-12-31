@@ -336,6 +336,28 @@ def test_our_own_verdict_is_not_taken_for_the_plcs_camera(db, station, cameras):
         finish(session, cameras)
 
 
+def test_start_on_the_screen_takes_the_pictures_too(db, station, cameras):  # noqa: F811
+    session = begin(db, station, PushButtonPLCAddress="M00C")
+    try:
+        write = session.rig.write_coil
+
+        def write_and_show(address, on):
+            write(address, on)
+            session.rig.coils[address] = on
+
+        session.rig.write_coil = write_and_show
+        eventually(lambda: session.engine.can_start)
+        time.sleep(0.12)  # as in press(): the button is looked at 20 times a second
+        session.engine._timings = replace(session.engine._timings, start_press=0.12)
+        session.engine.press_start()
+        eventually(lambda: "CamerasChecking" in [type(event).__name__ for event in list(session.events.queue)])
+        assert session.good_cable() == "OK"
+        assert (session.rows()[0]["CAM1"], session.rows()[0]["CAM2"]) == ("PASS", "PASS")
+        assert names(session).count("CamerasChecking") == 1
+    finally:
+        finish(session, cameras)
+
+
 # ----- setting up -----
 
 

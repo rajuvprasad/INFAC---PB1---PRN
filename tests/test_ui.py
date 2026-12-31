@@ -142,6 +142,24 @@ def test_a_whole_session(app, dialogs, tmp_path):
     assert any("ending label" in text for text in dialogs)
 
 
+def test_starting_the_machine_on_the_screen(app, dialogs):
+    app.show(TestScreen)
+    assert app._screen._start.instate(["disabled"])  # no part yet
+    screen = start_session(app)
+    for number in (1, 2):  # the simulated machine gets the bad cable first, then a good one
+        wait_until(app, lambda: screen._start.instate(["!disabled"]))
+        screen._start.invoke()
+        assert screen._start.instate(["disabled"])
+        if number == 2:
+            wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+            assert screen._start.instate(["disabled"])
+            screen._simulate_scan(screen._last_trace_code)
+        wait_until(app, lambda n=number: screen.ready_count >= n)
+    assert "Scan OK 1" in screen._totals.text
+    assert not int(screen._start.cget("takefocus"))  # the Enter of a scanner cannot start the machine
+    app.show_home()
+
+
 @pytest.fixture
 def scans(app):
     received = []

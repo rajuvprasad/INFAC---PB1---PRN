@@ -75,7 +75,7 @@ def build_engine(
             logbook_start=files.template(LOGBOOK_START_TEMPLATE),
             logbook_end=files.template(LOGBOOK_END_TEMPLATE),
             cable_template=files.template(model.label_template) if has_label else None,
-            push_button=files.push_button() if cameras else None,
+            push_button=files.push_button(),
             vision_result_coils=files.vision_result_coils() if cameras else None,
         )
         lot_template = files.template(lot_settings.template)

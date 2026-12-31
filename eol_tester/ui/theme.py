@@ -119,6 +119,11 @@ def setup(root: tk.Tk) -> None:
         root, "Next.TButton", fill=YELLOW, text=INK, line="#b3b300", hover="#e6e600", pressed="#cccc00",
         off_fill="#fafac8", off_text="#808080", off_line="#d6d6a0", focus=INK, behind=BACKGROUND,
     )  # fmt: skip
+    shapes.add_button(
+        root, "Start.TButton", fill=GOOD, text="#ffffff", line="#0f5a27", hover="#17733a", pressed="#0f5a27",
+        off_fill="#dfe7e2", off_text="#8d9a92", off_line="#c3cec7", focus=INK, behind=BACKGROUND,
+    )  # fmt: skip
+    style.configure("Start.TButton", padding=(14, 4), font="EolLarge", anchor="center")
     style.configure("Next.TButton", padding=(4, 7), font="EolCard", anchor="center")
     for field in ("Login.TEntry", "Login.TCombobox"):
         style.configure(field, padding=(10, 9))

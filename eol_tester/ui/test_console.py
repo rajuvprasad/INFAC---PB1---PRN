@@ -92,6 +92,10 @@ class TestScreen(Screen):
         top = ttk.Frame(self)
         top.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         add_back_button(self, top).pack(side="left", fill="y", padx=(0, 12))
+        # Only for the mouse: a key, or a scanner that sends one, must not start the machine.
+        self._start = ttk.Button(top, text="▶ START", style="Start.TButton", takefocus=False, command=self._press_start)
+        self._start.pack(side="right", fill="y", padx=(10, 0))
+        self._start.state(["disabled"])
         self._message = tk.Label(top, background=theme.INK, foreground="#ffffff", font="EolTitle", padx=14, pady=2)
         self._message.pack(side="left", fill="both", expand=True)
 
@@ -264,6 +268,15 @@ class TestScreen(Screen):
         if self._engine and isinstance(self._rig, SimulatedRig):
             self._rig.run_cable(self._setup.model.specs, good)
 
+    def _press_start(self) -> None:
+        if self._engine:
+            self._engine.press_start()
+        self._show_start()
+
+    def _show_start(self) -> None:
+        can_start = self._engine is not None and self._engine.can_start
+        self._start.state(["!disabled" if can_start else "disabled"])
+
     def _simulate_scan(self, text: str) -> None:
         if not self._scan.instate(["disabled"]):
             self._scan.text.set(text)
@@ -317,6 +330,12 @@ class TestScreen(Screen):
             self._alerts.add("Cannot start", str(error), key="start")
             return
         self._engine, self._rig = engine, rig
+        if not engine.has_start_button:
+            self._start.pack_forget()
+        elif isinstance(rig, SimulatedRig):  # which gets the cable that is asked for
+            rig.connect_start_button(
+                setup.push_button.address, lambda: rig.run_cable(setup.model.specs, not engine.expects_ng_cable)
+            )
         if engine.cameras:  # the session has opened them too, so the picture goes on
             self._release_cameras(*engine.cameras.checks)
         self._next.state(["!disabled"])
@@ -499,6 +518,7 @@ class TestScreen(Screen):
         except queue.Empty:
             pass
         finally:
+            self._show_start()
             self.after(50, self._handle_events)
 
     def _handle(self, event: Any) -> None:

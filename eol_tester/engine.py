@@ -141,6 +141,8 @@ class Timings:
     scan_start: float = 6.0  # wait for the scanner's first character
     scan_finish: float = 3.0  # and then for the rest of the scan
     alert_pulse: float = 5.0
+    start_press: float = 0.5  # how long START on the screen holds the machine's start button
+    start_taken: float = 3.0  # the machine leaves home within this time, or it did not start
     button_poll: float = 0.05
     button_retry: float = 1.0  # after the push button could not be read
     press_again: float = 3.0  # a second press sooner than this is the same start
@@ -164,9 +166,8 @@ class SessionSetup:
     logbook_start: bytes
     logbook_end: bytes
     cable_template: bytes | None  # None for parts without a barcode label
-    # Only for stations with cameras:
     push_button: PushButton | None = None
-    vision_result_coils: tuple[int, int] | None = None  # OK, NG
+    vision_result_coils: tuple[int, int] | None = None  # OK, NG; only for stations with cameras
 
 
 class Cameras(Protocol):
@@ -294,6 +295,9 @@ class TestEngine:
         self._camera_check: _CameraCheck | None = None  # of the cable in the machine
         self._finishing: _CameraCheck | None = None  # of the cable being saved and labelled
         self._at_home = False
+        self._is_moving = False
+        self._start_press: threading.Thread | None = None
+        self._start_is_held = False
         self._signal_lock = threading.Lock()
         self._signal: tuple[bool | None, bool | None] = (None, None)  # the vision result coils
         self._picture_threads: list[threading.Thread] = []
@@ -354,6 +358,30 @@ class TestEngine:
         for thread in self._threads:
             thread.start()
 
+    @property
+    def has_start_button(self) -> bool:
+        """Whether the application can press it: an input of the PLC can only be read."""
+        return self._setup.push_button is not None and self._setup.push_button.is_coil
+
+    @property
+    def can_start(self) -> bool:
+        """Not while the machine moves, nor before the last cable is saved and labelled."""
+        return (
+            self.has_start_button
+            and bool(self._threads)
+            and not self._stop.is_set()
+            and not (self._start_press and self._start_press.is_alive())
+            and not self._is_moving
+            and not self._plc.finished.is_set()
+            and not self._readings.is_complete
+        )
+
+    def press_start(self) -> None:
+        """Press the machine's start button in place of the operator."""
+        if self.can_start:
+            self._start_press = threading.Thread(target=self._press_start, name="engine-start", daemon=True)
+            self._start_press.start()
+
     def acknowledge(self) -> None:
         self._acknowledged.set()
 
@@ -369,7 +397,7 @@ class TestEngine:
     def stop(self) -> None:
         """Stop testing. A cable that is already saved is still finished properly."""
         self._stop.set()
-        for thread in self._threads:
+        for thread in (*self._threads, *([self._start_press] if self._start_press else [])):
             thread.join(timeout=10 + (self._timings.camera_limit if self.cameras else 0))
 
     def print_ending_label(self) -> None:
@@ -385,6 +413,8 @@ class TestEngine:
             problems.append(f"The last lot could not be recorded: {error}")
         for address in list(self._pulses):
             self._end_pulse(address)
+        if self._start_is_held and (problem := self._release_start()):
+            problems.append(f"The start signal could not be switched off at the PLC: {problem}")
         with self._camera_lock:
             self._camera_check = self._finishing = None
         self._signal_vision()
@@ -434,6 +464,7 @@ class TestEngine:
                 # Until now the PLC may still have shown the previous cable.
                 cycle.started, cycle.camera = True, ""
             self._at_home = coils["home"]
+            self._is_moving = coils["auto"] and not coils["home"]
             camera = "ON" if self._signal_hides_camera else _camera_state(coils)
             if camera in ("PASS", "NG", "OFF"):
                 cycle.camera = camera
@@ -450,6 +481,48 @@ class TestEngine:
     def _line_lost(self, text: str) -> None:
         """A sensor's connection is only opened at the start of a session."""
         self._emit(RigFault(f"{text}. Check the cable, then click Main menu and start again.", source=text))
+
+    def _press_start(self) -> None:
+        was_at_home = self._at_home
+        self._start_is_held = True
+        try:
+            self._rig.write_coil(self._setup.push_button.address, True)
+            is_pressed = True
+            self._stop.wait(self._timings.start_press)
+        except RigError as error:
+            is_pressed = False
+            self._emit(Alert("Test not started", f"The start signal did not reach the PLC ({error})."))
+        # Let go even then, for the PLC may have got it all the same, and until it is certain:
+        # a start that stays on could move the machine when nobody expects it.
+        problem = self._release_start()
+        if problem:
+            self._emit(
+                Alert(
+                    "Start signal still on",
+                    f"The start signal could not be switched off at the PLC ({problem}). The machine may start by"
+                    " itself: keep your hands out of it, and check the connection to the PLC.",
+                )
+            )
+        while self._start_is_held and not self._stop.wait(self._timings.button_retry):
+            self._release_start()
+        if is_pressed and was_at_home and not self._has_started():
+            self._emit(Message("The machine did not start - check it and press START again", is_bad=True))
+
+    def _release_start(self) -> str:
+        """Returns what went wrong, if anything."""
+        try:
+            self._rig.write_coil(self._setup.push_button.address, False)
+        except RigError as error:
+            return str(error)
+        self._start_is_held = False
+        return ""
+
+    def _has_started(self) -> bool:
+        deadline = time.monotonic() + self._timings.start_taken
+        while time.monotonic() < deadline and not self._stop.wait(0.02):
+            if self._is_moving or self._plc.finished.is_set() or self._readings.is_complete:
+                return True
+        return self._stop.is_set()
 
     def _pulse(self, address: int) -> None:
         try:

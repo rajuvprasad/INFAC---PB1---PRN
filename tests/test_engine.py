@@ -1,4 +1,5 @@
 import queue
+import time
 from datetime import date, datetime
 
 import pytest
@@ -16,8 +17,9 @@ from eol_tester.session import SessionError, build_engine
 from eol_tester.station_files import StationFiles
 
 FAST = ev.Timings(
-    load_poll=0.002, plc_poll=0.004, ng_hold=0.01, scan_start=0.3, scan_finish=0.3, alert_pulse=0.05
-)
+    load_poll=0.002, plc_poll=0.004, ng_hold=0.01, scan_start=0.3, scan_finish=0.3, alert_pulse=0.05,
+    start_press=0.02, start_taken=0.1, button_retry=0.02,
+)  # fmt: skip
 STATUS = "M0001,M0002,M0003,M0004,M0005,M0006,M0007,M0008,M0009,M000A,M000B"
 PROGRAM, MACHINE_ON, MISMATCH, NO_SCAN = 0x100, 0x200, 0x300, 0x301
 PART = "CBL-1"
@@ -108,8 +110,6 @@ class Session:
 
     @staticmethod
     def _let_polls_pass():
-        import time
-
         time.sleep(0.03)
 
     def start_production(self):
@@ -189,6 +189,112 @@ def test_production_waits_for_a_rejected_ng_cable(session):
     assert session.engine.production_started
     assert session.paper.printed == [("EOL_LABEL_PRNTR", f"START|{PART}|050326")]
     assert session.rows() == [], "validation cables are not production data"
+
+
+# ----- the start button on the screen -----
+
+START = 0x00C
+AUTO, AT_HOME = 0x01, 0x02
+
+
+@pytest.fixture
+def startable(db, station):
+    (station / "PushButtonPLCAddress.txt").write_text("M00C")
+    session = Session(db, station, datetime(2026, 3, 5, 10, 0, 0))
+    session.rig.coils.update({AUTO: True, AT_HOME: True})
+    yield session
+    session.rig.dead_writes = False
+    session.engine.stop()
+
+
+def until(condition):
+    end = time.monotonic() + 3
+    while not condition():
+        assert time.monotonic() < end, "it did not happen"
+        time.sleep(0.002)
+
+
+def starts(session):
+    return [on for address, on in session.rig.writes if address == START]
+
+
+def test_start_presses_the_button_of_the_machine_and_lets_go(startable):
+    engine = startable.engine
+    engine.press_start()  # not before the session
+    assert not engine.can_start and starts(startable) == []
+    engine.start()
+    until(lambda: engine._at_home)
+    engine.press_start()
+    engine.press_start()  # a double click is one press
+    assert not engine.can_start
+    startable.rig.coils[AT_HOME] = False  # the machine moves
+    until(lambda: not engine._start_press.is_alive())
+    assert starts(startable) == [True, False]
+    assert not engine.can_start
+    engine.press_start()  # it would cut into the pull
+    assert starts(startable) == [True, False]
+    startable.rig.coils[AT_HOME] = True
+    until(lambda: engine.can_start)
+
+
+def test_start_waits_until_the_last_cable_is_finished(startable):
+    startable.start_production()
+    until(lambda: startable.engine.can_start)
+    startable.measure(15.0, 0.1, -0.1)
+    startable.wait(ev.ScanWindow, is_open=True)
+    startable.engine.press_start()
+    assert not startable.engine.can_start and starts(startable) == []
+    startable.wait(ev.ReadyForCable)
+    until(lambda: startable.engine.can_start)
+
+
+def test_the_operator_is_told_that_the_machine_did_not_start(startable):
+    startable.engine.start()
+    until(lambda: startable.engine._at_home)
+    startable.engine.press_start()
+    assert "did not start" in startable.wait(ev.Message, is_bad=True).text
+    until(lambda: startable.engine.can_start)
+
+
+def test_the_start_signal_never_stays_on(startable):
+    startable.engine.start()
+    write = startable.rig.write_coil
+
+    def lose_the_line(address, on):
+        if address == START and not on and startable.rig.dead_writes:
+            raise RigError("PLC: no answer")
+        write(address, on)
+
+    startable.rig.dead_writes = True
+    startable.rig.write_coil = lose_the_line
+    startable.engine.press_start()
+    startable.wait(ev.Alert, title="Start signal still on")
+    assert starts(startable) == [True] and not startable.engine.can_start
+    startable.rig.dead_writes = False  # the PLC answers again
+    until(lambda: starts(startable) == [True, False])
+
+    until(lambda: startable.engine.can_start)
+    startable.rig.dead_writes = True
+    startable.engine.press_start()
+    startable.wait(ev.Alert, title="Start signal still on")
+    startable.engine.stop()
+    assert any("start signal" in problem for problem in startable.engine.close())
+
+
+@pytest.mark.parametrize("address", [None, "P0007"])
+def test_a_button_that_can_only_be_read_is_not_pressed(db, station, address):
+    if address:
+        (station / "PushButtonPLCAddress.txt").write_text(address)
+    session = Session(db, station, datetime(2026, 3, 5, 10, 0, 0))
+    session.engine.start()
+    writes = list(session.rig.writes)
+    session.engine.press_start()
+    assert not session.engine.has_start_button and not session.engine.can_start
+    assert session.rig.writes == writes
+    session.engine.stop()
+
+
+# ----- cables -----
 
 
 def test_a_good_cable_is_saved_labelled_scanned_and_counted(session):
