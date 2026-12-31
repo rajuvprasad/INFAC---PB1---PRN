@@ -10,6 +10,7 @@ from tkinter import ttk
 from PIL import Image, ImageDraw
 
 SMOOTH = 4  # times larger while drawing, for smooth corners
+NO_MINIMUM = {"width": 14, "height": 14}  # else nothing could be smaller than its picture
 
 
 def blank(width: int, height: int) -> tuple[Image.Image, ImageDraw.ImageDraw]:
@@ -80,6 +81,7 @@ def add_button(
         ("active", box(root, f"{element}.hover", hover, line)),
         border=7,
         padding=0,
+        **NO_MINIMUM,
         sticky="nswe",
     )
     label = ("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})
@@ -104,6 +106,7 @@ def add_fields(
         ("active", box(root, "Field.box.hover", fill, hover)),
         border=7,
         padding=1,
+        **NO_MINIMUM,
         sticky="nswe",
     )
     style.element_create(
