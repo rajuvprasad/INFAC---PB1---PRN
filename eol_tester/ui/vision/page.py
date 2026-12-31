@@ -12,7 +12,7 @@ from ...vision.config import CHECK_KEYS, load_vision_config, save_vision_config
 from ...vision.optical import optical_check
 from ...vision.part_inspection.vision_controller import VisionController
 from ...vision.stripes import stripe_check
-from ..app import App, Screen, add_back_button
+from ..app import App, PageBar, Screen
 from ..login import ask_login
 from ..widgets import confirm
 from . import style as ui
@@ -69,6 +69,7 @@ _last_tab = {"tab": _TABS[0][0]}
 
 class VisionSettingsScreen(Screen):
     title = "Vision settings"
+    about = "Set up the cameras and teach them the parts. All of it is kept in the folder vision_data."
 
     def __init__(self, app: App):
         super().__init__(app)
@@ -79,14 +80,7 @@ class VisionSettingsScreen(Screen):
         if ask_login(self, self.context.employees, "to set up the cameras") is None:
             self.app.after_idle(self.app.show_home)
             return
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
-        ttk.Label(
-            bar,
-            text="Pictures, taught parts and settings are kept in the folder vision_data.",
-            style="Muted.TLabel",
-        ).pack(side="right")
+        PageBar(self)
         render(self)
 
 
@@ -116,12 +110,10 @@ def render(parent):
                for source in ("cam1", "cam2")}
     last_on[source_of[shown["tab"]]] = shown["tab"]
 
-    cam_wrap = tk.Frame(content, bg=LINE)
-    cam_wrap.grid(row=0, column=0, sticky="ew")
-    cam_bar = tk.Frame(cam_wrap, bg=PANEL)
-    cam_bar.pack(fill="x", padx=1, pady=1)
+    cam_bar = ttk.Frame(content, style="Card.TFrame", padding=(2, 1))
+    cam_bar.grid(row=0, column=0, sticky="ew")
     switch = tk.Frame(cam_bar, bg=PANEL)
-    switch.pack(side="left", padx=10, pady=10)
+    switch.pack(side="left", padx=10, pady=9)
     # The chosen camera's own strip: device, buttons, on/off
     strips = tk.Frame(cam_bar, bg=PANEL)
     strips.pack(side="right", fill="y", padx=(0, 14))
