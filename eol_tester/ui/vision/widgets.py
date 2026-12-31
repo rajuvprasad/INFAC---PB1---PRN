@@ -13,7 +13,7 @@ import numpy as np
 from ... import db
 from ...data.models import Models
 from ...vision.config import load_camera_config, save_camera_config
-from ..widgets import frame_photo
+from ..widgets import AutoScrollbar, frame_photo
 from . import style as ui
 
 
@@ -73,30 +73,34 @@ def enable_button(button, enabled: bool):
 
 
 def make_card(parent, title, subtitle=None):
-    """A white panel with a title strip. Fill its `body`."""
-    card = tk.Frame(parent, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
-    head = tk.Frame(card, bg=ui.SUBTLE)
-    head.pack(fill="x")
-    tk.Label(head, text=title, bg=ui.SUBTLE, fg=TXT, font="EolBold", padx=12, pady=5).pack(side="left")
+    """A white panel with a title. Fill its `body`."""
+    card = ttk.Frame(parent, style="Card.TFrame", padding=(16, 10, 16, 14))
+    head = tk.Frame(card, bg=PANEL)
+    head.pack(fill="x", pady=(0, 8))
+    tk.Label(head, text=title, bg=PANEL, fg=TXT, font="EolCard", padx=0).pack(side="left")
     if subtitle:
-        tk.Label(head, text=subtitle, bg=ui.SUBTLE, fg=TXT_DIM, font="EolSmall").pack(side="left")
+        tk.Label(head, text=subtitle, bg=PANEL, fg=TXT_DIM, font="EolSmall", padx=12).pack(side="left")
     card.body = tk.Frame(card, bg=PANEL)
-    card.body.pack(fill="both", expand=True, padx=14, pady=12)
+    card.body.pack(fill="both", expand=True)
     return card
 
 
 def make_table(parent, columns, stretch):
     """A table that fills `parent`. `columns` maps a column to its heading, width and anchor;
     those in `stretch` take the width that is left over."""
-    tree = ttk.Treeview(parent, columns=list(columns), show="headings", selectmode="browse")
-    bar = ttk.Scrollbar(parent, orient="vertical", command=tree.yview)
+    area = tk.Frame(parent, bg=PANEL)
+    area.pack(fill="both", expand=True)
+    area.rowconfigure(0, weight=1)
+    area.columnconfigure(0, weight=1)
+    tree = ttk.Treeview(area, columns=list(columns), show="headings", selectmode="browse")
+    tree.grid(row=0, column=0, sticky="nsew")
+    bar = AutoScrollbar(area, orient="vertical", command=tree.yview)
+    bar.grid(row=0, column=1, sticky="ns")
     tree.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    tree.pack(fill="both", expand=True)
     heading_font = font.nametofont("EolHead", parent)
     for column, (text, width, anchor) in columns.items():
         needed = heading_font.measure(text) + 16
-        tree.heading(column, text=text)
+        tree.heading(column, text=text, anchor=anchor)
         tree.column(column, width=max(width, needed), minwidth=needed, anchor=anchor, stretch=column in stretch)
     tree.tag_configure("ready", foreground=TXT)
     tree.tag_configure("problem", foreground=WARN)

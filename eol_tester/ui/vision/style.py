@@ -6,10 +6,11 @@ import tkinter as tk
 from tkinter import ttk
 
 from .. import shapes, theme
+from ..widgets import AutoScrollbar
 
 APP_BG = theme.BACKGROUND
 SURFACE = theme.SURFACE
-SUBTLE = "#dfe5eb"
+SUBTLE = theme.HEAD
 BORDER = theme.LINE
 TEXT = theme.INK
 TEXT_MUTED = theme.MUTED
@@ -65,10 +66,13 @@ def scrollable(parent: tk.Misc, bg: str = APP_BG) -> tk.Frame:
     canvas = tk.Canvas(area, bg=bg, highlightthickness=0)
     area.body = tk.Frame(canvas, bg=bg)
     window = canvas.create_window((0, 0), window=area.body, anchor="nw")
-    bar = ttk.Scrollbar(area, orient="vertical", command=canvas.yview)
+    # Its place stays free without it: a text that needs more lines in less space could else make it
+    # come and go without end.
+    bar = AutoScrollbar(area, orient="vertical", command=canvas.yview)
     canvas.configure(yscrollcommand=bar.set)
     canvas.grid(row=0, column=0, sticky="nsew")
     bar.grid(row=0, column=1, sticky="ns")
+    area.columnconfigure(1, minsize=12)
     area.rowconfigure(0, weight=1)
     area.columnconfigure(0, weight=1)
     area.body.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
