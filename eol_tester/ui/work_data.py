@@ -67,15 +67,15 @@ class WorkDataScreen(Screen):
         self._end.grid(row=1, column=1)
         labelled(box, "Part number", 0, 2)
         self._part = ttk.Combobox(
-            box, state="readonly", width=20, values=[ALL, *self.context.models.part_numbers()]
+            box, state="readonly", width=17, values=[ALL, *self.context.models.part_numbers()]
         )
         self._part.grid(row=0, column=3)
         self._part.bind("<<ComboboxSelected>>", lambda _: self._show_part_status())
         labelled(box, "Test result", 1, 2)
-        self._result = ttk.Combobox(box, state="readonly", width=20, values=[ALL, "OK", "NG"])
+        self._result = ttk.Combobox(box, state="readonly", width=17, values=[ALL, "OK", "NG"])
         self._result.grid(row=1, column=3)
         labelled(box, "Part status", 0, 4)
-        self._status = ttk.Combobox(box, state="readonly", width=12, values=[ALL, "ACTIVE", "INACTIVE"])
+        self._status = ttk.Combobox(box, state="readonly", width=11, values=[ALL, "ACTIVE", "INACTIVE"])
         self._status.grid(row=0, column=5)
         for choice in (self._part, self._result, self._status):
             choice.set(ALL)

@@ -38,9 +38,9 @@ class Card(ttk.Frame):
     """A white panel with a heading. Fill its `body`: a white frame, for the styles that begin with "Card."."""
 
     def __init__(self, parent: tk.Misc, title: str, note: str = ""):
-        super().__init__(parent, style="Card.TFrame", padding=(16, 11, 16, 14))
+        super().__init__(parent, style="Card.TFrame", padding=(16, 10, 16, 12))
         self.head = ttk.Frame(self, style="Body.TFrame")
-        self.head.pack(fill="x", pady=(0, 8))
+        self.head.pack(fill="x", pady=(0, 6))
         ttk.Label(self.head, text=title, style="Card.Title.TLabel").pack(side="left")
         if note:
             ttk.Label(self.head, text=note, style="Card.Muted.TLabel").pack(side="left", padx=(12, 0))

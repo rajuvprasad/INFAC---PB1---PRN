@@ -32,7 +32,7 @@ class AdminScreen(Screen):
     def _build_station(self) -> None:
         PageBar(self)
         card = Card(self, "Station", "Testing is locked until the machine ID and both folders are set.")
-        card.pack(fill="x", pady=(0, 12))
+        card.pack(fill="x", pady=(0, 10))
         box = card.body
         box.columnconfigure(1, weight=1)
         config = self.context.config
@@ -119,10 +119,10 @@ class AdminScreen(Screen):
             entry = ttk.Entry(form, width=28, show="•" if key == "password" else "")
             entry.grid(row=row, column=1)
             self._fields[key] = entry
-        self._password_note = ttk.Label(form, style="Card.Muted.TLabel")
+        self._password_note = ttk.Label(form, style="Card.Muted.TLabel", font="EolSmall")
         self._password_note.grid(row=6, column=1, sticky="w")
         buttons = ttk.Frame(form, style="Body.TFrame")
-        buttons.grid(row=7, column=1, sticky="ew", pady=(10, 0))
+        buttons.grid(row=7, column=1, sticky="ew", pady=(5, 0))
         ttk.Button(buttons, text="Save", style="Primary.TButton", command=self._save).pack(side="left")
         ttk.Button(buttons, text="New", command=lambda: self._edit(None)).pack(side="left", padx=6)
         self._delete_button = ttk.Button(buttons, text="Delete", command=self._delete)
@@ -132,9 +132,9 @@ class AdminScreen(Screen):
             box,
             [
                 Column("number", "EMPLOYEE NUMBER", 130),
-                Column("full_name", "FULL NAME", 200, "w"),
-                Column("designation", "DESIGNATION", 140, "w"),
-                Column("department", "DEPARTMENT", 140, "w"),
+                Column("full_name", "FULL NAME", 170, "w"),
+                Column("designation", "DESIGNATION", 130, "w"),
+                Column("department", "DEPARTMENT", 120, "w"),
                 Column("mobile_number", "MOBILE NUMBER", 130),
             ],
             on_select=lambda index: self._edit(self._people[index]),
