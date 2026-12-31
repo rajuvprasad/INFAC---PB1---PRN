@@ -37,7 +37,7 @@ def _seed(context: AppContext) -> None:
     if context.models.part_numbers():
         return
     picture = DEMO_DIR / "cable.png"
-    _draw_cable(picture)
+    draw_cable(picture)
     shift = Model(
         "CBL-1001", "Shift cable", "A1", "M0101", "cable_label.prn", str(picture),
         vendor_code="V123", eo_number="EO-77", special_data="SD1", initial_id="ID1", supplier_section="S1",
@@ -68,7 +68,7 @@ def _seed(context: AppContext) -> None:
         context.models.save_lot_settings(model.part_number, LotSettings("lot_label.prn", lot_size))
 
 
-def _draw_cable(path: Path) -> None:
+def draw_cable(path: Path) -> None:
     image = Image.new("RGB", (1047, 352), "#f7f8fa")
     draw = ImageDraw.Draw(image)
     draw.line([(150, 210), (330, 190), (520, 230), (710, 190), (890, 210)], fill="#2b3036", width=22, joint="curve")

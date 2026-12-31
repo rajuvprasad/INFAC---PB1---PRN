@@ -61,6 +61,10 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 
 5. Fill in the [station files](#station-files).
 
+   For a first try on the machine, `python seed.py` adds one part with ALC code `TEST1`, and lists what
+   the station still needs before it can be tested. Its limits are only examples: change them at the
+   top of `seed.py` first. Delete the part in **Model settings** afterwards.
+
 6. Start with `python main.py`. The main menu is a window, the other pages fill the screen; F11
    switches between the two. In **Admin**, set the machine ID and both archive folders; testing stays
    locked until then. Set the ports in **Port settings**, the parts in **Model settings**, and the lot
@@ -202,4 +206,5 @@ screen tests open real windows and are skipped without a display.
 | `eol_tester/hardware/` | Serial devices, PLC and the simulator |
 | `eol_tester/vision/` | The cameras and their checks; `inspection.py` runs them for the test cycle |
 | `db.py` | The MySQL settings; creates the database |
+| `seed.py` | Adds one part for testing |
 | `eol_tester/data/`, `eol_tester/db.py`, `schema.sql` | MySQL access and tables |
