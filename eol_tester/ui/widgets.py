@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import calendar
 import io
+import math
 import time
 import tkinter as tk
 from dataclasses import dataclass
@@ -70,6 +71,7 @@ class Table(ttk.Frame):
         style: str = "Treeview",
         on_select: Callable[[int], None] | None = None,
         horizontal: bool = False,
+        empty: str = "",
     ):
         super().__init__(parent)
         self.columns = columns
@@ -106,6 +108,7 @@ class Table(ttk.Frame):
         self.tree.tag_configure("band", background=theme.BAND)
         self.tree.tag_configure("good", foreground=theme.GOOD)
         self.tree.tag_configure("bad", foreground=theme.BAD)
+        self._empty = ttk.Label(self.tree, text=empty, style="Card.Muted.TLabel", justify="center")
         if on_select:
             self.tree.bind("<<TreeviewSelect>>", lambda _: self._selected(on_select))
 
@@ -127,9 +130,13 @@ class Table(ttk.Frame):
         """Replace the contents."""
         self.tree.delete(*self.tree.get_children())
         for index, row in enumerate(rows):
-            values = ["" if row.get(c.key) is None else row[c.key] for c in self.columns]
+            values = [_shown(row.get(c.key)) for c in self.columns]
             row_tags = tags(index, row) if tags else (("stripe",) if index % 2 else ())
             self.tree.insert("", "end", values=values, tags=row_tags)
+        if self._empty.cget("text") and not self.tree.get_children():
+            self._empty.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            self._empty.place_forget()
 
     def show_columns(self, keys: Iterable[str]) -> None:
         wanted = set(keys)
@@ -143,6 +150,13 @@ class Table(ttk.Frame):
 
     def clear_selection(self) -> None:
         self.tree.selection_remove(*self.tree.selection())
+
+
+def _shown(value: Any) -> Any:
+    """What a table shows: 0.3 for 0.30000000000000004, and nothing for None."""
+    if isinstance(value, float) and math.isfinite(value):
+        return f"{round(value, 3) + 0.0:.3f}".rstrip("0").rstrip(".")
+    return "" if value is None else value
 
 
 class Lamp(tk.Label):
