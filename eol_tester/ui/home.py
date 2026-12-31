@@ -5,11 +5,11 @@ import tkinter as tk
 from datetime import date
 from tkinter import messagebox, ttk
 
-from PIL import Image, ImageOps
+from PIL import ImageOps
 
 from .. import db, reports
-from . import theme
-from .app import ASSETS, App, Screen
+from . import home_picture, theme
+from .app import App, Screen
 from .widgets import Tile, frame_photo
 
 GAP = 5  # around every button, and above and below the picture
@@ -25,7 +25,8 @@ class HomeScreen(Screen):
 
     def __init__(self, app: App):
         super().__init__(app)
-        self._was_ready = ready = self.context.config.is_station_ready
+        ready = self.context.config.is_station_ready
+        self._made_for = self._state()
         self._notice = ttk.Label(self, style="Bold.TLabel", foreground=theme.BAD, wraplength=1000, justify="center")
         if not ready:
             tk.Label(
@@ -54,7 +55,7 @@ class HomeScreen(Screen):
                 ("Vision settings", "Cameras, and teaching the parts", self._open_vision_settings, True),
                 ("Port settings", "Machine and printer connections", self._open_ports, True),
                 ("Admin", "This station and its employees", self._open_admin, False),
-                ("App settings", "Who logged in, and what they did", self._open_app_settings, False),
+                ("App settings", "Login history, and the picture here", self._open_app_settings, False),
                 ("Exit", "Close the application", self.app.close, False),
             )
         ):
@@ -67,8 +68,7 @@ class HomeScreen(Screen):
             tile.set_enabled(ready or not needs_setup)
             self._tiles[name] = tile
 
-        with Image.open(ASSETS / "welcome.jpg") as image:
-            self._image = image.convert("RGB")
+        self._image = home_picture.load(self.context.config)
         self._frame = tk.Frame(
             self._body, background=theme.SURFACE, highlightthickness=LINE, highlightbackground=theme.LINE
         )
@@ -80,8 +80,12 @@ class HomeScreen(Screen):
         self._welcome.bind("<Configure>", self._fit_picture)
         self._watch_copy()
 
+    def _state(self) -> tuple:
+        """What the menu has to be made again for."""
+        return self.context.config.is_station_ready, home_picture.version(self.context.config)
+
     def can_return(self) -> bool:
-        return self._was_ready == self.context.config.is_station_ready
+        return self._made_for == self._state()
 
     def _fit_height(self, event: tk.Event) -> None:
         """The buttons and the frame of the picture are equally high: what the picture needs in the full

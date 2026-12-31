@@ -164,6 +164,8 @@ The file *EmployeeCodes.txt* in the folder *station_files* can hold more codes, 
 
 You need a login.
 
+**Home picture** is the picture beside the buttons of the main menu. Click **Choose picture…** and pick a file. The station keeps its own copy. A wide picture fits best; it is always shown completely. **Use the original** brings the first picture back.
+
 **Login history** lists who logged in and what they did, the newest first: changes of parts, limits, employees, ports, cameras and lot sizes, lot labels that were printed again, archived results, and the start and end of testing each part. Choose the dates, the employee and what to show, and click **Search**. Logins that were refused are red. Click a line to read all of its details below the list.
 
 *Port settings* and *Lot labels* need no login, so their changes are listed without an employee.

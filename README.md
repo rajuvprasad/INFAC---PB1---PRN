@@ -189,9 +189,12 @@ The [user manual](eol_tester/assets/manual.md) explains this for operators. The 
   then deletes them from the database. If the file cannot be written, nothing is deleted. The camera
   pictures stored with those records are deleted too; they are not part of the file.
 
-## Login history
+## Login history and home picture
 
-**App settings** shows who logged in, who was refused, and what was changed or tested. It is stored in
+The picture chosen for the main menu in **App settings** is copied to `home_picture.jpg` beside
+`config.ini`, and Git ignores it. Delete the file to get the original back.
+
+**App settings** also shows who logged in, who was refused, and what was changed or tested. It is stored in
 `TBL_OPERATOR_LOG`, the table of EOL_TESTER, and never holds a password. A database without the table gets
 it with the first entry. Nothing is deleted from it.
 

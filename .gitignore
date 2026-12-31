@@ -17,6 +17,9 @@ simulated_prints/
 # Station-specific: the cameras' settings, taught parts and pictures
 vision_data/
 
+# Station-specific: the picture chosen for the main menu
+home_picture.jpg
+
 # Created by the demo
 demo/config.ini
 demo/cable.png
