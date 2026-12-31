@@ -20,6 +20,8 @@ IDLE = "#4a90c4"
 GOOD = "#1c8a3c"
 BAD = "#c62828"
 WARNING = "#b86a00"
+GOOD_SOFT = "#e9f6ed"
+BAD_SOFT = "#fdefef"
 OFF = "#8a949e"
 
 SELECTED = "#d4e3f2"

@@ -55,6 +55,11 @@ class PartPicture(tk.Canvas):
                 self._note = f"Picture not found: {path}"
         self.redraw()
 
+    def set_note(self, text: str) -> None:
+        """What to say while there is no picture."""
+        self._image, self._note = None, text
+        self.redraw()
+
     def set_labels(self, labels: list[SensorLabel], states: dict[str, bool] | None = None) -> None:
         """Show labels in use; states maps a label id to its sensor being on."""
         states = states or {}

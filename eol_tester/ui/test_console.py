@@ -21,7 +21,7 @@ from . import theme
 from .app import App, Screen, add_back_button
 from .chart import LineChart
 from .part_picture import PartPicture
-from .widgets import AlertBar, Column, Lamp, ScanEntry, Table, confirm
+from .widgets import AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
 
@@ -108,7 +108,7 @@ class TestScreen(Screen):
         self._next = ttk.Button(part, text="Next model", command=self._next_model)
         self._next.pack(side="right")
         self._next.state(["disabled"])
-        self._part_name = ttk.Label(part, text="Model name - part number", style="Heading.TLabel", anchor="center")
+        self._part_name = ttk.Label(part, text="No part yet", style="Heading.TLabel", anchor="center")
         self._part_name.pack(side="left", fill="x", expand=True)
         # The part, and beside it what the cameras see on a station that has them.
         self._stage = ttk.Frame(parent)
@@ -117,6 +117,7 @@ class TestScreen(Screen):
         self._stage.columnconfigure(0, weight=1, uniform="stage")
         self._picture = PartPicture(self._stage)
         self._picture.grid(row=0, column=0, sticky="nsew")
+        self._picture.set_note("The picture of the part appears here.")
 
         lamps = ttk.Frame(parent)
         lamps.grid(row=3, column=0, sticky="ew", pady=8)
@@ -150,6 +151,7 @@ class TestScreen(Screen):
             ],
             height=3,
             style="Spec.Treeview",
+            empty="The limits of the part appear here.",
         )
         self._spec_table.grid(row=0, column=0, sticky="ew")
 
@@ -166,22 +168,24 @@ class TestScreen(Screen):
         self._scan.pack(side="left", fill="x", expand=True)
         self._scan.close()
 
-        lot = ttk.LabelFrame(parent, text="CURRENT LOT (a partial lot label is printed on exit)", padding=(8, 4))
-        lot.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        card = Card(parent, "Current lot", "A partial lot label is printed on exit.")
+        card.grid(row=2, column=0, sticky="ew", pady=(8, 0))
+        lot = card.body
         lot.columnconfigure((1, 3), weight=1)
         self._lot_values: dict[str, ttk.Label] = {}
         for position, name in enumerate(("Lot no.", "Total OK today", "First code", "Last code")):
             row, column = divmod(position, 2)
-            ttk.Label(lot, text=name, style="Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(0, 8))
-            self._lot_values[name] = ttk.Label(lot, text="–", style="Bold.TLabel")
+            ttk.Label(lot, text=name, style="Card.Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(0, 8))
+            self._lot_values[name] = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
             self._lot_values[name].grid(row=row, column=column * 2 + 1, sticky="w")
         self._lot_bar = ttk.Progressbar(lot, style="Horizontal.TProgressbar")
         self._lot_bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0), padx=(0, 10))
-        self._lot_count = ttk.Label(lot, text="–", style="Bold.TLabel")
+        self._lot_count = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
         self._lot_count.grid(row=2, column=3, sticky="w", pady=(4, 0))
 
-        self._counts = ttk.Label(parent, style="Bold.TLabel")
-        self._counts.grid(row=3, column=0, sticky="w", pady=(6, 4))
+        self._totals = Totals(parent)
+        self._totals.grid(row=3, column=0, sticky="w", pady=(8, 6))
+        self._show_totals([])
         self._cables = Table(
             parent,
             [Column("TD_LOT_NUMBER", "LOT NO.", 75)]
@@ -194,6 +198,7 @@ class TestScreen(Screen):
             ],
             height=5,
             style="Compact.Treeview",
+            empty="The good cables of today appear here.",
         )
         self._cables.grid(row=4, column=0, sticky="nsew")
 
@@ -335,9 +340,14 @@ class TestScreen(Screen):
             rows, tags=lambda index, _: ("band",) if (len(rows) - 1 - index) // 5 % 2 == 0 else ()
         )
         scans = [row["TD_BARCODE_SCAN_RESULT"] for row in rows]
-        self._counts.configure(
-            text=f"Total {len(rows)}     Scan OK {scans.count(SCAN_OK)}     Scan NG {scans.count(SCAN_NG)}"
-            f"     Not scanned (***) {scans.count(SCAN_MISSING)}"
+        self._show_totals(scans)
+
+    def _show_totals(self, scans: list[str | None]) -> None:
+        self._totals.show(
+            ("Good today", len(scans), theme.INK),
+            ("Scan OK", scans.count(SCAN_OK), theme.GOOD),
+            ("Scan NG", scans.count(SCAN_NG), theme.BAD),
+            ("Not scanned (***)", scans.count(SCAN_MISSING), theme.WARNING),
         )
 
     def _show_machine(self, status: events.MachineStatus) -> None:

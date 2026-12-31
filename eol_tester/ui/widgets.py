@@ -154,8 +154,8 @@ class Table(ttk.Frame):
         self.columnconfigure(0, weight=1)
         self.tree.tag_configure("stripe", background=theme.STRIPE)
         self.tree.tag_configure("band", background=theme.BAND)
-        self.tree.tag_configure("good", foreground=theme.GOOD)
-        self.tree.tag_configure("bad", foreground=theme.BAD)
+        self.tree.tag_configure("good", foreground=theme.GOOD, background=theme.GOOD_SOFT)
+        self.tree.tag_configure("bad", foreground=theme.BAD, background=theme.BAD_SOFT)
         self._empty = ttk.Label(self.tree, text=empty, style="Card.Muted.TLabel", justify="center")
         if on_select:
             self.tree.bind("<<TreeviewSelect>>", lambda _: self._selected(on_select))

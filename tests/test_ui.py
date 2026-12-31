@@ -126,7 +126,7 @@ def test_a_whole_session(app, dialogs, tmp_path):
             screen._simulate_scan(screen._last_trace_code if scan == SCAN_OK else "WRONG")
         wait_until(app, lambda n=number: screen.ready_count >= n)
 
-    assert "Scan OK 3     Scan NG 1" in screen._counts.cget("text")
+    assert "Scan OK 3   Scan NG 1" in screen._totals.text
     assert screen._lot_count.cget("text") == "1 / 3"
     app.show_home()
     assert isinstance(app._screen, home.HomeScreen)
