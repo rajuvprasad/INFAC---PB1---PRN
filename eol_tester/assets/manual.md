@@ -142,7 +142,7 @@ Teach a part again when the camera or lamp was moved, or when the part itself ha
 
 ## Port settings
 
-Choose the port and baud rate of each device, and the names of the two label printers. Click **Save**. If this replaces an earlier setting, the application shows the old and the new one and asks first.
+Choose the port and baud rate of each device, and the names of the two label printers. Click **Save settings**. If this replaces an earlier setting, the application shows the old and the new one and asks first.
 
 To check the connections, click **Connect**. **Read PLC** shows the state of the machine, and **Read L1** to **Read L4** ask a load cell for its value. Length values appear when the sensors send them. Click **Disconnect** when you are done.
 
