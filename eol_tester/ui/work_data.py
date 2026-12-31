@@ -7,10 +7,11 @@ from tkinter import filedialog, messagebox, ttk
 from ..data.tests import ReportFilter
 from ..db import Error, Row
 from ..reports import REPORT_COLUMNS, archive_and_delete, write_csv
-from .app import App, Screen, add_back_button
+from . import theme
+from .app import App, PageBar, Screen
 from .login import ask_login
 from .pictures import PicturePanel
-from .widgets import Column, DateField, Table, confirm, labelled
+from .widgets import Card, Column, DateField, Table, Totals, confirm, labelled
 
 ALL = "ALL"
 RETENTION_DAYS = ("60", "90", "120")
@@ -19,18 +20,17 @@ WIDE = {"TD_TRACEABILITY_CODE": 160, "TD_DATETIME": 165, "TD_PART_NUMBER": 120}
 
 class WorkDataScreen(Screen):
     title = "Work data"
+    about = "Search the test results, export them, and archive old ones."
 
     def __init__(self, app: App):
         super().__init__(app)
         self._rows: list[Row] = []
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
-        self._count = ttk.Label(bar, style="Bold.TLabel")
-        self._count.pack(side="right")
+        bar = PageBar(self)
+        self._totals = Totals(bar)
+        self._totals.pack(side="right")
 
         top = ttk.Frame(self)
-        top.pack(fill="x", pady=(0, 10))
+        top.pack(fill="x", pady=(0, 12))
         self._build_search(top)
         self._build_archive(top)
         results = ttk.Frame(self)
@@ -43,6 +43,7 @@ class WorkDataScreen(Screen):
             + [Column(key, title, WIDE.get(key, 75)) for key, title in REPORT_COLUMNS.items()],
             on_select=self._show_pictures,
             horizontal=True,
+            empty="No cables were tested in this period.\nChoose other dates or another part, and click Search.",
         )
         self._table.grid(row=0, column=0, sticky="nsew")
         self._pictures = PicturePanel(results)
@@ -54,8 +55,9 @@ class WorkDataScreen(Screen):
     # ----- search and export -----
 
     def _build_search(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="SEARCH", padding=12)
-        box.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        card = Card(parent, "Search")
+        card.pack(side="left", fill="both", expand=True, padx=(0, 12))
+        box = card.body
         today = date.today()
         labelled(box, "Start date", 0, 0)
         self._start = DateField(box, today, latest=today)
@@ -77,7 +79,7 @@ class WorkDataScreen(Screen):
         self._status.grid(row=0, column=5)
         for choice in (self._part, self._result, self._status):
             choice.set(ALL)
-        buttons = ttk.Frame(box)
+        buttons = ttk.Frame(box, style="Body.TFrame")
         buttons.grid(row=1, column=4, columnspan=2, sticky="e")
         ttk.Button(buttons, text="Export CSV", command=self._export).pack(side="right", padx=(6, 0))
         ttk.Button(buttons, text="Search", style="Primary.TButton", command=self._search).pack(side="right")
@@ -109,8 +111,19 @@ class WorkDataScreen(Screen):
         self._show_rows()
 
     def _show_rows(self) -> None:
-        self._table.show({"NO": n, **row} for n, row in enumerate(self._rows, start=1))
-        self._count.configure(text=f"{len(self._rows):,} records")
+        self._table.show(
+            ({"NO": n, **row} for n, row in enumerate(self._rows, start=1)),
+            tags=lambda index, row: ("bad",) if row["TD_OVERALL_STATUS"] == "NG" else ("stripe",) if index % 2 else (),
+        )
+        bad = sum(row["TD_OVERALL_STATUS"] == "NG" for row in self._rows)
+        good = len(self._rows) - bad
+        share = f"{good / len(self._rows):.1%}" if self._rows else 0
+        self._totals.show(
+            ("Tested", f"{len(self._rows):,}" if self._rows else 0, theme.INK),
+            ("OK", good, theme.GOOD),
+            ("NG", bad, theme.BAD),
+            ("Share OK", share, theme.INK),
+        )
         self._pictures.grid_remove()
 
     def _show_pictures(self, index: int) -> None:
@@ -143,8 +156,9 @@ class WorkDataScreen(Screen):
     # ----- archive -----
 
     def _build_archive(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="ARCHIVE (ADMIN ONLY)", padding=12)
-        box.pack(side="left", fill="y")
+        card = Card(parent, "Archive", "Asks for a login.")
+        card.pack(side="left", fill="y")
+        box = card.body
         labelled(box, "Keep the last (days)", 0)
         self._days = ttk.Combobox(box, state="readonly", width=6, values=RETENTION_DAYS)
         self._days.set(RETENTION_DAYS[0])
@@ -152,7 +166,7 @@ class WorkDataScreen(Screen):
         self._days.bind("<<ComboboxSelected>>", lambda _: self._show_archive_summary())
         self._archive = ttk.Button(box, text="Archive…", command=self._archive_records)
         self._archive.grid(row=0, column=2, padx=(12, 0))
-        self._summary = ttk.Label(box, style="Muted.TLabel", justify="left")
+        self._summary = ttk.Label(box, style="Card.Muted.TLabel", justify="left")
         self._summary.grid(row=1, column=0, columnspan=3, sticky="w", padx=8)
 
     def _show_archive_summary(self) -> None:

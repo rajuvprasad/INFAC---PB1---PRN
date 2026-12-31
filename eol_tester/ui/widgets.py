@@ -174,6 +174,30 @@ class Lamp(tk.Label):
             self.configure(text=text)
 
 
+class Totals(ttk.Frame):
+    """Numbers beside each other, each in a box with its caption."""
+
+    def __init__(self, parent: tk.Misc):
+        super().__init__(parent)
+        self._boxes: list[tuple[tk.Label, tk.Label]] = []
+        self.text = ""
+
+    def show(self, *totals: tuple[str, Any, str]) -> None:
+        """Each one is a caption, a number and its colour. It is grey while the number is 0."""
+        while len(self._boxes) < len(totals):
+            box = tk.Frame(self, background=theme.SURFACE, highlightthickness=1, highlightbackground=theme.LINE)
+            box.pack(side="left", padx=(0, 6))
+            caption = tk.Label(box, background=theme.SURFACE, foreground=theme.MUTED, font="EolSmall", padx=0, pady=3)
+            caption.pack(side="left", padx=(9, 6))
+            number = tk.Label(box, background=theme.SURFACE, font="EolBold", padx=0, pady=3)
+            number.pack(side="left", padx=(0, 9))
+            self._boxes.append((caption, number))
+        for (caption, number), (name, value, colour) in zip(self._boxes, totals):
+            caption.configure(text=name)
+            number.configure(text=value, foreground=colour if value else theme.OFF)
+        self.text = "   ".join(f"{name} {value}" for name, value, _ in totals)
+
+
 class AlertBar(tk.Frame):
     """Problems for the operator to read, the newest first.
 
