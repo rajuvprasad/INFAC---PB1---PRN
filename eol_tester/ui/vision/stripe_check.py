@@ -7,6 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from ..widgets import confirm
 from . import style as ui
 from .roi_view import RoiView, smooth_check
 from .widgets import (
@@ -643,7 +644,7 @@ def open_stripe_teach(parent, check, part_number=None):
         _edit_group(len(groups) - 1)
 
     def _remove_group(i):
-        if len(groups) > 1 and messagebox.askyesno(
+        if len(groups) > 1 and confirm(
                 "Remove Group", "Remove group %d?" % (i + 1), parent=win):
             groups.pop(i)
             if active["i"] is not None:
@@ -777,13 +778,13 @@ def open_stripe_teach(parent, check, part_number=None):
         pno = ent_pno.get().strip()
         if saving["on"] or not all(_gates().values()):
             return
-        if not reteach and pno in existing_parts and not messagebox.askyesno(
+        if not reteach and pno in existing_parts and not confirm(
                 "Replace Stripe Check",
                 "“%s” already has a stripe check.\n\nReplace it?" % pno, parent=win):
             return
         fh, fw = state["frame"].shape[:2]
         if cam["enabled"] and (fw, fh) != (cam["width"], cam["height"]):
-            if not messagebox.askyesno(
+            if not confirm(
                     "Resolution Mismatch",
                     f"This image is {fw}×{fh} but {cam_name} is set to "
                     f"{cam['width']}×{cam['height']}.\n\n"

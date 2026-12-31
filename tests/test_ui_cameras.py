@@ -123,7 +123,7 @@ def test_a_camera_without_a_device_stops_the_start(app, cameras):  # noqa: F811
     vision_config.save_camera_config("cam1", -1, 800, 450)
     switch_on("vision_enabled")
     screen = start_session(app)
-    assert "Camera 1 is switched on but no device is chosen" in screen._alert_text.cget("text")
+    assert "Camera 1 is switched on but no device is chosen" in screen._alerts.texts[0]
     assert screen._engine is None and not screen._views
 
 
@@ -233,6 +233,25 @@ def test_the_page(app, cameras):  # noqa: F811
     del cameras.pictures[0]
     page.button("Re-check").invoke()
     wait_until(app, page.says("Camera 0 not responding"))
+
+
+def test_a_camera_is_only_switched_off_on_purpose(app, cameras, dialogs):  # noqa: F811
+    from eol_tester.ui.vision.page import VisionSettingsScreen
+
+    switch_on("vision_enabled")
+    app.show(VisionSettingsScreen)
+    app.update()
+    box = Dialog(app._screen).all("TCheckbutton")[0]
+    dialogs.yes = False
+    box.invoke()
+    assert "Cables then pass without its checks" in dialogs[-1]
+    assert vision_config.camera_on("cam1") and box.instate(["selected"])
+    dialogs.yes = True
+    box.invoke()
+    assert not vision_config.camera_on("cam1") and not box.instate(["selected"])
+    asked = len(dialogs)
+    box.invoke()
+    assert vision_config.camera_on("cam1") and len(dialogs) == asked  # no question to switch it on
 
 
 def test_choosing_a_camera(app, cameras):  # noqa: F811

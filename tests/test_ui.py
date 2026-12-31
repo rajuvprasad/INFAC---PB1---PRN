@@ -23,12 +23,28 @@ from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import ScanEntry
 
 
+class Dialogs(list):
+    """The texts of the message boxes so far."""
+
+    yes = True  # the answer to the questions
+    options = {}  # of the last question
+
+    def tell(self, title, text="", **_):
+        self.append(f"{title}: {text}")
+
+    def ask(self, title, text="", **options):
+        self.tell(title, text)
+        self.options = options
+        return self.yes
+
+
 @pytest.fixture
 def dialogs(monkeypatch):
     """Answer every message box and remember its text."""
-    shown = []
-    for name in ("showinfo", "showwarning", "showerror", "askokcancel", "askyesno"):
-        monkeypatch.setattr(messagebox, name, lambda title, text="", **_: shown.append(f"{title}: {text}") or True)
+    shown = Dialogs()
+    for name in ("showinfo", "showwarning", "showerror"):
+        monkeypatch.setattr(messagebox, name, shown.tell)
+    monkeypatch.setattr(messagebox, "askyesno", shown.ask)
     monkeypatch.setattr(messagebox, "askretrycancel", lambda *_, **__: False)
     return shown
 
@@ -37,6 +53,8 @@ def dialogs(monkeypatch):
 def app(db, dialogs, tmp_path, monkeypatch):
     monkeypatch.setattr(demo, "DEMO_DIR", tmp_path)
     monkeypatch.setattr(home.HomeScreen, "_start_checks_done", True)
+    monkeypatch.setattr(home.HomeScreen, "_copy_problem", "")
+    monkeypatch.setattr(tk.Misc, "bell", lambda *_, **__: None)
     config = Config(path=tmp_path / "config.ini", machine_id="PB1")
     for number in (1, 2):
         folder = tmp_path / f"archive_{number}"
@@ -201,11 +219,11 @@ def test_unknown_employee_and_alc_code_are_refused(app):
     app.show(TestScreen)
     screen = app._screen
     screen._check_employee("0000")
-    assert "NOT AUTHORIZED" in screen._alert_text.cget("text")
+    assert "NOT AUTHORIZED" in screen._alerts.texts[0]
     screen._check_employee("1234")
     screen._start_session("NOPE")
     assert screen._engine is None
-    assert "Cannot start" in screen._alert_text.cget("text")
+    assert "Cannot start" in screen._alerts.texts[0]
     assert not screen._alc.instate(["disabled"])  # ready for another try
 
 
@@ -215,7 +233,7 @@ def test_unreachable_machine_is_reported(app):
 
     app.context.create_rig = broken
     screen = start_session(app)
-    assert "cannot open COM1" in screen._alert_text.cget("text")
+    assert "cannot open COM1" in screen._alerts.texts[0]
     app.show_home()
 
 

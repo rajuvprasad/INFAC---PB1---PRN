@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 from ..data.employees import Employee
 from .app import App, Screen, add_back_button
 from .login import ask_login
-from .widgets import Column, Table, labelled, set_enabled
+from .widgets import Column, Table, confirm, labelled, set_enabled
 
 
 class AdminScreen(Screen):
@@ -60,6 +60,14 @@ class AdminScreen(Screen):
         machine_id = self._machine_id.get().strip().upper()
         if len(machine_id) != 3:
             messagebox.showwarning("Machine ID", "The machine ID must be three characters long.", parent=self)
+            return
+        current = self.context.config.machine_id
+        if current and machine_id != current and not confirm(
+            "Machine ID",
+            f"Do you really want to change the machine ID from {current} to {machine_id}?\n\n"
+            "It is stored with every result, and is part of every new traceability code.",
+            parent=self,
+        ):
             return
         self.context.config.machine_id = machine_id
         self.context.config.save()
@@ -160,6 +168,10 @@ class AdminScreen(Screen):
             return
         person = Employee(**values)
         if self._selected:
+            if password and not confirm(
+                "Employee", f"Do you want to change the password of {person.number} - {person.full_name}?", parent=self
+            ):
+                return
             self.context.employees.update(person, password)
         elif self.context.employees.exists(person.number):
             messagebox.showwarning("Employee", "This employee number is already in use.", parent=self)
@@ -175,8 +187,11 @@ class AdminScreen(Screen):
                 "Employee", "The last employee cannot be deleted: nobody could log in.", parent=self
             )
             return
-        if messagebox.askokcancel(
-            "Delete employee", f"Delete {self._selected.number} - {self._selected.full_name}?", parent=self
+        if confirm(
+            "Delete employee",
+            f"Do you really want to delete {self._selected.number} - {self._selected.full_name}?\n\n"
+            "This person can then no longer log in.",
+            parent=self,
         ):
             self.context.employees.deactivate(self._selected.number)
             self._refresh()

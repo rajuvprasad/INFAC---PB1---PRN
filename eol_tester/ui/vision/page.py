@@ -14,6 +14,7 @@ from ...vision.part_inspection.vision_controller import VisionController
 from ...vision.stripes import stripe_check
 from ..app import App, Screen, add_back_button
 from ..login import ask_login
+from ..widgets import confirm
 from . import style as ui
 from .camera_dialog import open_camera_dialog
 from .object_check import ask_part_number, open_object_teach, open_object_test, open_threshold_dialog
@@ -311,6 +312,12 @@ def render(parent):
     def _save_check_on(source):
         """Save the camera's on/off box as soon as it is clicked."""
         cfg = load_vision_config()
+        if cfg[CHECK_KEYS[source]] and not check_vars[source].get() and not confirm(
+                "Switch Camera Off",
+                "Do you really want to switch camera %s off?\n\nCables then pass without its "
+                "checks." % source[-1], parent=parent):
+            check_vars[source].set(True)
+            return
         cfg[CHECK_KEYS[source]] = check_vars[source].get()
         try:
             save_vision_config(cfg)
@@ -344,11 +351,11 @@ def render(parent):
              command=lambda: _refresh_camera(source)).pack(side="left", padx=(6, 16), pady=12)
 
         check_vars[source] = tk.BooleanVar(value=bool(v_cfg[CHECK_KEYS[source]]))
-        check_vars[source].trace_add("write", lambda *_a: _save_check_on(source))
         on_box = tk.Frame(strip, bg=PANEL)
         on_box.pack(side="left")
         ttk.Checkbutton(on_box, text="Camera %s checks the parts" % number,
-                        style="Card.TCheckbutton", variable=check_vars[source]).pack(anchor="w")
+                        style="Card.TCheckbutton", variable=check_vars[source],
+                        command=lambda: _save_check_on(source)).pack(anchor="w")
         tk.Label(on_box, text="All its checks below. Saved as soon as it is clicked.",
                  bg=PANEL, fg=TXT_FAINT, font=(FONT, 9), anchor="w").pack(anchor="w")
 
@@ -612,7 +619,7 @@ def render(parent):
         def _delete():
             kind, value = _selection()
             if kind == "orphan":
-                if not messagebox.askyesno(
+                if not confirm(
                         "Delete Model File",
                         "Permanently delete the unmapped file “%s”?" % value,
                         parent=parent):
@@ -623,7 +630,7 @@ def render(parent):
                     messagebox.showerror("Delete", str(e), parent=parent)
                     return
             elif kind == "part":
-                if not messagebox.askyesno(
+                if not confirm(
                         "Delete Dataset",
                         "Delete camera %s's object check for part “%s”?\n\n"
                         "Camera %s will no longer check this part for it on the line."
@@ -809,7 +816,7 @@ def render(parent):
 
         def _stripe_delete():
             pno = _stripe_selection()
-            if not pno or not messagebox.askyesno(
+            if not pno or not confirm(
                     "Delete Stripe Check",
                     "Delete camera %s's stripe check for part “%s”?\n\n"
                     "Camera %s will no longer check this part's stripes on the line."
@@ -999,7 +1006,7 @@ def render(parent):
 
         def _o_delete():
             pno = _o_selection()
-            if not pno or not messagebox.askyesno(
+            if not pno or not confirm(
                     "Delete Optical Measurement",
                     "Delete camera %s's optical measurement for part “%s”?\n\n"
                     "Camera %s will no longer measure this part's cap and foam on the line."

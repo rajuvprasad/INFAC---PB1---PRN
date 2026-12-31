@@ -39,6 +39,7 @@ class Message:
     """Instruction for the operator's status line."""
 
     text: str
+    is_bad: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class RigFault:
     """The machine stopped answering (text), or answers again (empty text)."""
 
     text: str
+    source: str = ""  # what failed: only the same source ends its fault
 
 
 @dataclass(frozen=True)
@@ -324,7 +326,7 @@ class TestEngine:
             RigCallbacks(
                 on_load=self._readings.add_load,
                 on_lengths=self._readings.set_lengths,
-                on_error=lambda text: self._emit(RigFault(text)),
+                on_error=self._line_lost,
             )
         )
         try:
@@ -342,11 +344,13 @@ class TestEngine:
         self._emit(LotChanged(self._lots.progress))
         self._emit(Message("Please validate the NG cable"))
         self._threads = [
-            threading.Thread(target=self._watch_plc, name="engine-plc", daemon=True),
-            threading.Thread(target=self._run, name="engine-cycle", daemon=True),
+            threading.Thread(target=self._guard, args=(work,), name=name, daemon=True)
+            for work, name in (
+                (self._watch_plc, "engine-plc"),
+                (self._run, "engine-cycle"),
+                *([(self._watch_button, "engine-button")] if self._watches_button else []),
+            )
         ]
-        if self._watches_button:
-            self._threads.append(threading.Thread(target=self._watch_button, name="engine-button", daemon=True))
         for thread in self._threads:
             thread.start()
 
@@ -441,7 +445,11 @@ class TestEngine:
         """Report a fault once when it appears and once when it is gone."""
         if self._faults.get(source, "") != text:
             self._faults[source] = text
-            self._emit(RigFault(text))
+            self._emit(RigFault(text, source))
+
+    def _line_lost(self, text: str) -> None:
+        """A sensor's connection is only opened at the start of a session."""
+        self._emit(RigFault(f"{text}. Check the cable, then click Main menu and start again.", source=text))
 
     def _pulse(self, address: int) -> None:
         try:
@@ -624,6 +632,22 @@ class TestEngine:
 
     # ----- the cycle -----
 
+    def _guard(self, work: Callable[[], None]) -> None:
+        """Without its threads the engine tests nothing, and the screen would just stand still."""
+        try:
+            work()
+        except Exception as error:
+            traceback.print_exc()
+            self._stop.set()
+            self._emit(Message("Testing has stopped", is_bad=True))
+            self._emit(
+                Alert(
+                    "Testing has stopped",
+                    f"Unexpected error ({type(error).__name__}: {error}). Look in Work data whether the last"
+                    " cable was saved. To go on, click Main menu and start again.",
+                )
+            )
+
     def _run(self) -> None:
         while not self._stop.wait(self._timings.load_poll):
             try:
@@ -685,7 +709,7 @@ class TestEngine:
     def _check_ng_cable(self, ok: bool, when: datetime) -> None:
         """A session starts by proving that the station rejects a known-bad cable."""
         if ok:
-            self._emit(Message("NG validation NOT OK, please repeat the NG validation"))
+            self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
             return
         self._emit(Message("NG validation successful, continue to testing"))
         self.production_started = True
@@ -705,7 +729,7 @@ class TestEngine:
 
     def _check_ending_cable(self, ok: bool) -> None:
         if ok:
-            self._emit(Message("NG validation NOT OK, please repeat the NG validation"))
+            self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
         else:
             self._emit(Message("NG validation successful"))
 
@@ -731,6 +755,8 @@ class TestEngine:
                     f"This good cable was NOT saved or labelled ({error}). Please test it again.",
                 )
             )
+            self._emit(Message("NOT SAVED - test this cable again", is_bad=True))
+            self._stop.wait(self._timings.ng_hold)  # it said PASS: leave time to see that it is not
             return
         self._emit(CableSaved(True, readings, saved.trace_code))
         self._store_pictures(saved.record_id, check)

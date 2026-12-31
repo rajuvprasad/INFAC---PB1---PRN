@@ -8,7 +8,7 @@ from ..domain import LotLabel, LotSettings
 from ..printing import PrintError
 from ..station_files import StationFileError
 from .app import App, Screen, add_back_button
-from .widgets import Column, DateField, Table, labelled, set_enabled
+from .widgets import Column, DateField, Table, confirm, labelled, set_enabled
 
 
 class LotLabelsScreen(Screen):
@@ -73,7 +73,15 @@ class LotLabelsScreen(Screen):
         except StationFileError as error:
             messagebox.showwarning("Lot label settings", f"{error}.", parent=self)
             return
-        self.context.models.save_lot_settings(part, LotSettings(template, int(size)))
+        old, new = self.context.models.lot_settings(part), LotSettings(template, int(size))
+        if old and old != new and not confirm(
+            "Lot label settings",
+            f"Do you want to change the lots of part {part}?\n\n"
+            f"Lot size: {old.lot_size} → {new.lot_size}\nTemplate: {old.template} → {new.template}",
+            parent=self,
+        ):
+            return
+        self.context.models.save_lot_settings(part, new)
         messagebox.showinfo("Lot label settings", f"Settings for {part} are saved.", parent=self)
 
     # ----- finding and reprinting -----
@@ -126,6 +134,13 @@ class LotLabelsScreen(Screen):
         settings = self.context.models.lot_settings(lot.part_number)
         if settings is None:
             messagebox.showwarning("Print", "No label template is set for this part.", parent=self)
+            return
+        if lot.is_printed and not confirm(
+            "Print again",
+            f"The label of lot {lot.number} is already printed.\n\nDo you want a second one? Destroy the first"
+            " label, so that the same serial is never used twice.",
+            parent=self,
+        ):
             return
         try:
             data = labels.lot_label(self.context.files.template(settings.template), lot)

@@ -10,6 +10,7 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 
 from ...vision.enhance import enhance
+from ..widgets import confirm
 from . import style as ui
 from .roi_view import RoiView
 from .widgets import (
@@ -495,7 +496,7 @@ def open_object_teach(parent, ctrl, part_number=None):
         if odd:
             listing = "\n".join("  •  Reference %d  (similarity %.2f)" % (i + 1, s)
                                 for i, s in odd)
-            if not messagebox.askyesno(
+            if not confirm(
                     "Check the Boxes",
                     "These crops do not resemble the first one:\n\n%s\n\n"
                     "That usually means the box missed the part on those images. "
@@ -503,14 +504,14 @@ def open_object_teach(parent, ctrl, part_number=None):
                     "and pass it.\n\nSave anyway?" % listing, parent=win):
                 return
 
-        if not reteach and pno in existing_parts and not messagebox.askyesno(
+        if not reteach and pno in existing_parts and not confirm(
                 "Replace Dataset",
                 "“%s” already has a vision dataset.\n\nReplace it?" % pno, parent=win):
             return
         cw, ch = cam["width"], cam["height"]
         rw, rh = ref_size["wh"]
         if cam["enabled"] and cam["index"] >= 0 and (rw, rh) != (cw, ch):
-            if not messagebox.askyesno(
+            if not confirm(
                     "Resolution Mismatch",
                     "References are %d×%d but the camera is configured for %d×%d.\n\n"
                     "Inspection will fail if the template does not fit a live frame.\n\n"

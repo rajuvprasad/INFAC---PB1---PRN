@@ -5,12 +5,12 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from ..data.tests import ReportFilter
-from ..db import Row
+from ..db import Error, Row
 from ..reports import REPORT_COLUMNS, archive_and_delete, write_csv
 from .app import App, Screen, add_back_button
 from .login import ask_login
 from .pictures import PicturePanel
-from .widgets import Column, DateField, Table, labelled
+from .widgets import Column, DateField, Table, confirm, labelled
 
 ALL = "ALL"
 RETENTION_DAYS = ("60", "90", "120")
@@ -171,11 +171,11 @@ class WorkDataScreen(Screen):
         days, today = int(self._days.get()), date.today()
         count = self.context.records.count_older_than(days, today)
         folder = Path.home() / "Desktop" / "Archive Data"
-        if not messagebox.askyesno(
+        if not confirm(
             "Confirm archive",
             f"{count:,} records will be written to a CSV file in\n{folder}\n"
-            "and then permanently removed from the database.\n\nDo you want to continue?",
-            icon="warning",
+            "and then permanently removed from the database. The camera pictures of these cables"
+            " are deleted too, and are not in the file.\n\nDo you want to continue?",
             parent=self,
         ):
             return
@@ -184,6 +184,14 @@ class WorkDataScreen(Screen):
         except OSError as error:
             messagebox.showerror(
                 "Archive", f"The file could not be written, so nothing was deleted.\n\n{error}", parent=self
+            )
+            return
+        except Error as error:
+            messagebox.showerror(
+                "Archive",
+                f"The records could not be removed from the database.\n\n{error}\n\n"
+                f"They are all still there. A new file in {folder} is only a copy.",
+                parent=self,
             )
             return
         messagebox.showinfo("Archive", f"{deleted:,} records were archived to\n{path}", parent=self)

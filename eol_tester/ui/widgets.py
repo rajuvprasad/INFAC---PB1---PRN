@@ -7,13 +7,22 @@ import io
 import time
 import tkinter as tk
 from dataclasses import dataclass
-from datetime import date, timedelta
-from tkinter import font, ttk
+from datetime import date, datetime, timedelta
+from functools import partial
+from tkinter import font, messagebox, ttk
 from typing import Any, Callable, Iterable
 
 from PIL import Image
 
 from . import theme
+
+
+def confirm(title: str, question: str, parent: tk.Misc) -> bool:
+    """Ask before something that cannot simply be undone.
+
+    "No" is preselected: a barcode scanner types Enter, and that must never be a yes.
+    """
+    return messagebox.askyesno(title, question, icon="warning", default="no", parent=parent)
 
 
 @dataclass(frozen=True)
@@ -124,6 +133,59 @@ class Lamp(tk.Label):
         self.configure(background=colour)
         if text is not None:
             self.configure(text=text)
+
+
+class AlertBar(tk.Frame):
+    """Problems for the operator to read, the newest first.
+
+    Each one stays until it is dismissed or over, so that none can hide another. Place the
+    bar with grid(); it only takes its space while there is something to show.
+    """
+
+    def __init__(self, parent: tk.Misc):
+        super().__init__(parent, background=theme.BAD)
+        self._alerts: dict[Any, str] = {}  # the newest last
+        label = partial(tk.Label, self, background=theme.BAD, foreground="#ffffff", font="EolBold")
+        ttk.Button(self, text="Dismiss", command=self._dismiss).pack(side="right", padx=6, pady=4)
+        self._more = label()
+        self._more.pack(side="right")
+        self._text = label(anchor="w", justify="left", padx=12, pady=6)
+        self._text.pack(side="left", fill="x", expand=True)
+
+    @property
+    def texts(self) -> list[str]:
+        return list(reversed(self._alerts.values()))
+
+    def add(self, title: str, text: str, key: Any = None) -> None:
+        """Show a problem. It replaces an earlier one with the same key, or else the same text."""
+        key = key or (title, text)
+        self._alerts.pop(key, None)
+        self._alerts[key] = f"{datetime.now():%H:%M}  {title}: {text}"
+        self._show()
+        self.bell()
+
+    def remove(self, key: Any) -> None:
+        if self._alerts.pop(key, None) is not None:
+            self._show()
+
+    def clear(self) -> None:
+        self._alerts.clear()
+        self._show()
+
+    def _dismiss(self) -> None:
+        if self._alerts:
+            self._alerts.popitem()
+        self._show()
+
+    def _show(self) -> None:
+        if not self._alerts:
+            self.grid_remove()
+            return
+        others = len(self._alerts) - 1
+        self._more.configure(text=f"+{others} more" if others else "")
+        room = self.master.winfo_width() - 210  # beside the button and the number of others
+        self._text.configure(text=self.texts[0], wraplength=max(room, 300))
+        self.grid()
 
 
 class ScanEntry(ttk.Entry):

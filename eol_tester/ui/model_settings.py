@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from tkinter import filedialog, messagebox, ttk
 
 from ..domain import DEVICES, Model, SensorLabel, Spec
@@ -7,7 +8,7 @@ from ..station_files import SENSOR_LABEL_COUNT, StationFileError, parse_address
 from .app import App, Screen, add_back_button
 from .login import ask_login
 from .part_picture import PartPicture, default_position
-from .widgets import Column, Table, labelled, set_enabled
+from .widgets import Column, Table, confirm, labelled, set_enabled
 
 TEXT_FIELDS = (
     # attribute, caption, maximum length
@@ -33,6 +34,8 @@ class ModelSettingsScreen(Screen):
         self._existing: Model | None = None  # the part being edited; None for a new one
         self._specs: list[Spec] = []
         self._sensors: list[SensorLabel] = []
+        self._loaded: Model | None = None  # the part as it was shown first, to notice changes
+        self._shown_spec: dict[str, str] = {}  # the same for the fields of one specification
 
     def on_show(self) -> None:
         user = ask_login(self, self.context.employees)
@@ -43,6 +46,9 @@ class ModelSettingsScreen(Screen):
         self._build()
         self._refresh()
         self._edit(None)
+
+    def can_leave(self) -> bool:
+        return self._may_discard()
 
     # ----- layout -----
 
@@ -56,7 +62,7 @@ class ModelSettingsScreen(Screen):
         self._save_button = ttk.Button(bar, text="Save part", style="Primary.TButton", command=self._save)
         self._save_button.pack(side="right", padx=(6, 0))
         self._delete_button.pack(side="right", padx=(6, 0))
-        ttk.Button(bar, text="New part", command=lambda: self._edit(None)).pack(side="right")
+        ttk.Button(bar, text="New part", command=self._new).pack(side="right")
 
         body = ttk.Frame(self)
         body.pack(fill="both", expand=True)
@@ -69,7 +75,7 @@ class ModelSettingsScreen(Screen):
                 Column("part_number", "PART NUMBER", 120),
                 Column("model_name", "NAME", 170, "w"),
             ],
-            on_select=lambda index: self._edit(self._models[index]),
+            on_select=self._choose,
         )
         self._parts_table.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
         tabs = ttk.Notebook(body)
@@ -176,6 +182,34 @@ class ModelSettingsScreen(Screen):
         self._models = self.context.models.active()
         self._parts_table.show([vars(model) for model in self._models])
 
+    def _choose(self, index: int) -> None:
+        model = self._models[index]
+        if self._existing and model.part_number == self._existing.part_number:
+            return
+        if self._may_discard():
+            self._edit(model)
+        else:
+            self._select_existing()
+
+    def _new(self) -> None:
+        if self._may_discard():
+            self._edit(None)
+
+    def _select_existing(self) -> None:
+        """Mark the part that is still being edited."""
+        for row, model in zip(self._parts_table.tree.get_children(), self._models):
+            if self._existing and model.part_number == self._existing.part_number:
+                self._parts_table.tree.selection_set(row)
+                return
+        self._parts_table.clear_selection()
+
+    def _may_discard(self) -> bool:
+        """True if nothing would be lost, or the user does not mind."""
+        if self._loaded is None or (self._entered() == self._loaded and not self._has_typed_spec):
+            return True
+        what = f"The changes to part {self._existing.part_number} are" if self._existing else "The new part is"
+        return confirm("Model settings", f"{what} not saved yet.\n\nDo you want to go on without saving?", parent=self)
+
     def _edit(self, model: Model | None) -> None:
         if model:
             model = self.context.models.by_part_number(model.part_number)
@@ -201,6 +235,7 @@ class ModelSettingsScreen(Screen):
         self._sensors = [by_id.get(new.label_id, new) for new in self._new_sensors()]
         self._show_sensors()
         self._sensor_table.tree.selection_set(self._sensor_table.tree.get_children()[0])
+        self._loaded = copy.deepcopy(self._entered())  # the labels are changed in place
 
     def _load_choices(self, model: Model) -> None:
         notes = []
@@ -249,6 +284,15 @@ class ModelSettingsScreen(Screen):
         set_enabled([self._remove_spec_button], False)
         for field in self._spec_entries.values():
             field.set("") if isinstance(field, ttk.Combobox) else field.delete(0, "end")
+        self._shown_spec = self._typed_spec()
+
+    def _typed_spec(self) -> dict[str, str]:
+        return {key: field.get().strip() for key, field in self._spec_entries.items()}
+
+    @property
+    def _has_typed_spec(self) -> bool:
+        """Something was typed that is not in the list yet."""
+        return self._typed_spec() != self._shown_spec
 
     def _load_spec(self, index: int) -> None:
         for key, field in self._spec_entries.items():
@@ -259,9 +303,10 @@ class ModelSettingsScreen(Screen):
                 field.delete(0, "end")
                 field.insert(0, f"{value:g}" if key in LIMITS else value)
         set_enabled([self._remove_spec_button], True)
+        self._shown_spec = self._typed_spec()
 
     def _put_spec(self) -> None:
-        values = {key: field.get().strip() for key, field in self._spec_entries.items()}
+        values = self._typed_spec()
         if not all(values.values()):
             messagebox.showwarning("Specification", "Fill in every field of the specification.", parent=self)
             return
@@ -292,9 +337,7 @@ class ModelSettingsScreen(Screen):
         return [SensorLabel(f"L{index}", x=x, y=y) for index, (x, y) in enumerate(positions)]
 
     def _reset_sensors(self) -> None:
-        if messagebox.askokcancel(
-            "Reset sensor labels", "Clear the texts and positions of all 16 labels?", parent=self
-        ):
+        if confirm("Reset sensor labels", "Clear the texts and positions of all 16 labels?", parent=self):
             self._sensors = self._new_sensors()
             self._show_sensors()
             self._sensor_table.tree.selection_set(self._sensor_table.tree.get_children()[0])
@@ -318,9 +361,9 @@ class ModelSettingsScreen(Screen):
 
     # ----- saving -----
 
-    def _entered_model(self) -> Model | None:
+    def _entered(self) -> Model:
         texts = {key: entry.get().strip() for key, entry in self._entries.items()}
-        model = Model(
+        return Model(
             **texts,
             plc_address=self._plc_address.get(),
             label_template=self._template.get(),
@@ -328,6 +371,10 @@ class ModelSettingsScreen(Screen):
             specs=self._specs,
             sensors=self._sensors,
         )
+
+    def _entered_model(self) -> Model | None:
+        """What was entered, if it is complete."""
+        model = self._entered()
         required = ("part_number", "model_name", "alc_code", "plc_address", "label_template", "image_path")
         problem = None
         if not all(getattr(model, key) for key in required):
@@ -346,11 +393,47 @@ class ModelSettingsScreen(Screen):
             return None
         return model
 
+    def _changes(self, new: Model) -> list[str]:
+        """What saving alters in the part being edited, in words."""
+        old, changes = self._loaded, []
+        captions = {key: caption.rstrip(" *") for key, caption, _ in TEXT_FIELDS}
+        captions |= {"plc_address": "PLC address", "label_template": "Cable label template", "image_path": "Picture"}
+        for key, caption in captions.items():
+            before, after = getattr(old, key), getattr(new, key)
+            if before != after:
+                changes.append(f"{caption}: {before or 'empty'} → {after or 'empty'}")
+        old_specs, new_specs = ({spec.device: spec for spec in model.specs} for model in (old, new))
+        for device in DEVICES:
+            before, after = old_specs.get(device), new_specs.get(device)
+            if before == after:
+                continue
+            limits = [f"{s.normal_min:g} to {s.normal_max:g} {s.unit}" if s else "not tested" for s in (before, after)]
+            same = limits[0] == limits[1]
+            changes.append(f"{device}: " + ("description or master limits" if same else " → ".join(limits)))
+        if old.sensors != new.sensors:
+            changes.append("Sensor labels")
+        return changes
+
     def _save(self) -> None:
         model = self._entered_model()
         if model is None:
             return
+        if self._has_typed_spec and not confirm(
+            "Save part",
+            "The specification you typed is not in the list yet: click Add / replace first.\n\n"
+            "Do you want to save the part without it?",
+            parent=self,
+        ):
+            return
         if self._existing:
+            changes = self._changes(model)
+            if changes and not confirm(
+                "Save part",
+                f"Do you want to change part {model.part_number}?\n\n" + "\n".join(changes)
+                + "\n\nThis applies to every cable of this part tested from now on.",
+                parent=self,
+            ):
+                return
             self.context.models.update(model, self._user)
         elif self.context.models.is_taken(model.part_number, model.alc_code):
             messagebox.showwarning(
@@ -369,7 +452,11 @@ class ModelSettingsScreen(Screen):
 
     def _delete(self) -> None:
         part = self._existing.part_number
-        if messagebox.askokcancel("Delete part", f"Delete part {part}? Its test records are kept.", parent=self):
+        if confirm(
+            "Delete part",
+            f"Do you really want to delete part {part}?\n\nIt can no longer be tested. Its test records are kept.",
+            parent=self,
+        ):
             self.context.models.deactivate(part, self._user)
             self._refresh()
             self._edit(None)

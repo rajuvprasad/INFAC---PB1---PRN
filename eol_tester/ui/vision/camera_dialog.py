@@ -22,6 +22,7 @@ from ...vision.config import (
     save_device_sizes,
     save_picture_controls,
 )
+from ..widgets import confirm
 from . import style as ui
 from .roi_view import RoiView
 from .widgets import (
@@ -559,7 +560,7 @@ def open_camera_dialog(parent, source, title, picture=False):
         idx = _selected_index()
         w, h = [int(v) for v in res_var.get().split("x")]
         if idx >= 0 and stream["s"] is not None and stream["s"].latest() is None:
-            if not messagebox.askyesno(
+            if not confirm(
                     "No Preview",
                     "No frames have arrived from camera %d yet.\n\nSave anyway?" % idx,
                     parent=win):

@@ -283,6 +283,7 @@ def test_a_cable_that_cannot_be_saved_is_not_labelled_or_counted(session, monkey
         patch.setattr(TestRecords, "save_ok", fail)
         session.measure(15.0, 0.0, 0.0)
         assert "test it again" in session.wait(ev.Alert).text
+        assert "NOT SAVED" in session.wait(ev.Message, is_bad=True).text
         session.wait(ev.ReadyForCable)
     assert session.paper.texts("CABLE") == []
     session.good_cable()
@@ -373,6 +374,37 @@ def test_a_lost_plc_is_reported_once_and_recovers(session):
     session._let_polls_pass()
     session.rig.dead = False
     assert session.wait(ev.RigFault).text == ""
+
+
+def test_the_end_of_one_fault_does_not_end_another(session):
+    session.engine._set_fault("loads", "L1: gone")
+    session.engine._set_fault("plc", "PLC: no answer")
+    session.engine._set_fault("plc", "")
+    faults = [session.wait(ev.RigFault) for _ in range(3)]
+    assert [(fault.source, bool(fault.text)) for fault in faults] == [("loads", True), ("plc", True), ("plc", False)]
+
+
+def test_a_lost_sensor_says_how_to_go_on(session):
+    session.engine.start()
+    session.rig.callbacks.on_error("LVDT: connection lost")
+    assert "start again" in session.wait(ev.RigFault).text
+
+
+def test_an_unexpected_error_is_not_silent(session, monkeypatch):
+    session.start_production()
+
+    def fail(*_, **__):
+        raise KeyError("template")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("eol_tester.engine.labels.cable_label", fail)
+        session.measure(15.0, 0.0, 0.0)
+        assert session.wait(ev.Message, is_bad=True).text == "Testing has stopped"
+        assert "KeyError" in session.wait(ev.Alert).text
+    assert len(session.rows()) == 1
+    session.engine.stop()
+    assert session.engine.close() == []
+    assert session.rig.closed
 
 
 def test_a_part_ends_with_a_rejected_ng_cable(session):

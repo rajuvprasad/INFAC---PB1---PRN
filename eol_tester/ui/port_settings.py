@@ -14,9 +14,13 @@ from ..hardware.serial_line import SerialLine
 from ..station_files import StationFileError
 from . import theme
 from .app import App, Screen, add_back_button
-from .widgets import labelled, set_enabled
+from .widgets import confirm, labelled, set_enabled
 
 PLC, LVDT = "PLC", "LVDT"
+
+
+def _in_words(setting: PortConfig) -> str:
+    return f"{setting.port} at {setting.baud}" if setting.is_set else ""
 
 
 class PortSettingsScreen(Screen):
@@ -42,6 +46,10 @@ class PortSettingsScreen(Screen):
         self._show_incoming()
 
     def can_leave(self) -> bool:
+        if self._changes() and not confirm(
+            "Port settings", "The changes are not saved yet.\n\nDo you want to leave without saving?", parent=self
+        ):
+            return False
         self._stop_test()
         return True
 
@@ -101,6 +109,18 @@ class PortSettingsScreen(Screen):
         messagebox.showwarning("Port settings", "The PLC station ID must be from 1 to 247.", parent=self)
         return None
 
+    def _changes(self) -> list[tuple[str, str, str]]:
+        """Each setting that was changed: its name, what is saved and what is entered."""
+        config = self.context.config
+        ports = {PLC: config.plc, LVDT: config.lvdt, **dict(zip(LOAD_DEVICES, config.loadcells))}
+        settings = [(name, *map(_in_words, (saved, self._entered(name)))) for name, saved in ports.items()]
+        settings += [
+            ("PLC station ID", str(config.plc_station_id), self._station_id.get().strip()),
+            ("Cable label printer", config.label_printer, self._label_printer.get().strip()),
+            ("Lot label printer", config.lot_printer, self._lot_printer.get().strip()),
+        ]
+        return [setting for setting in settings if setting[1] != setting[2]]
+
     def _save(self) -> None:
         station_id = self._entered_station_id()
         if station_id is None:
@@ -108,6 +128,15 @@ class PortSettingsScreen(Screen):
         chosen = [self._entered(name).port for name in self._devices if self._entered(name).is_set]
         if len(chosen) != len(set(chosen)):
             messagebox.showwarning("Port settings", "Two devices use the same port.", parent=self)
+            return
+        # Entering a setting for the first time takes nothing away.
+        replaced = [f"{name}: {old} → {new or 'none'}" for name, old, new in self._changes() if old]
+        if replaced and not confirm(
+            "Port settings",
+            "Do you want to change these settings?\n\n" + "\n".join(replaced)
+            + "\n\nWith a wrong setting, testing or printing stops working.",
+            parent=self,
+        ):
             return
         config = self.context.config
         config.plc, config.lvdt = self._entered(PLC), self._entered(LVDT)

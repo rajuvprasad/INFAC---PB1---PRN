@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import numpy as np
 
+from ..widgets import confirm
 from . import style as ui
 from .roi_view import RoiView, smooth_check
 from .widgets import (
@@ -236,7 +237,7 @@ def size_mismatch_ok(win, cam, cam_name, frame):
     fh, fw = frame.shape[:2]
     if not cam["enabled"] or (fw, fh) == (cam["width"], cam["height"]):
         return True
-    return messagebox.askyesno(
+    return confirm(
         "Resolution Mismatch",
         "This image is %d×%d but %s is set to %d×%d.\n\nThe measurement will refuse "
         "frames of a different size until this is done again at %d×%d.\n\nSave anyway?"
@@ -391,6 +392,11 @@ def open_optical_scale(parent, check):
         if state["frame"] is None or not _marked() or _mm() is None or not state["found"]:
             return
         if not size_mismatch_ok(win, cam, cam_name, state["frame"]):
+            return
+        if check.load_scale() is not None and not confirm(
+                "Replace Calibration",
+                "%s is already calibrated.\n\nA new calibration changes every length it "
+                "measures, for all parts. Replace it?" % check.name, parent=win):
             return
         try:
             check.save_scale(state["frame"], state["points"], _mm())
@@ -804,7 +810,7 @@ def open_optical_teach(parent, check, part_number=None):
         if not all(_gates().values()):
             return
         pno = ent_pno.get().strip()
-        if not reteach and pno in existing_parts and not messagebox.askyesno(
+        if not reteach and pno in existing_parts and not confirm(
                 "Replace Optical Measurement",
                 "“%s” already has an optical measurement.\n\nReplace it?" % pno, parent=win):
             return
@@ -812,7 +818,7 @@ def open_optical_teach(parent, check, part_number=None):
         res = state["result"]
         out_of = [n for n, v in (("A", res.a_mm), ("B", res.b_mm))
                   if not _within(v, lim[n.lower() + "_min"], lim[n.lower() + "_max"])]
-        if out_of and not messagebox.askyesno(
+        if out_of and not confirm(
                 "Outside Limits",
                 "This good part measures %s outside the limits typed.\n\nEvery part like it "
                 "will fail on the line. Save anyway?" % " and ".join(out_of), parent=win):

@@ -6,11 +6,13 @@ from datetime import date
 from tkinter import messagebox, ttk
 
 from .. import db, reports
+from . import theme
 from .app import App, Screen, load_image
 
 
 class HomeScreen(Screen):
     _start_checks_done = False
+    _copy_problem = ""  # why the old records were not copied to the archive folders
 
     def __init__(self, app: App):
         super().__init__(app)
@@ -43,9 +45,12 @@ class HomeScreen(Screen):
                 style="Bold.TLabel",
             ).pack(pady=(0, 10))
         self._picture = load_image(self, "welcome.jpg", 1000, 470)
-        ttk.Label(self, image=self._picture).pack(expand=True)
+        self._notice = ttk.Label(self, style="Bold.TLabel", foreground=theme.BAD, wraplength=1000, justify="center")
+        self._welcome = ttk.Label(self, image=self._picture)
+        self._welcome.pack(expand=True)
 
     def on_show(self) -> None:
+        self._watch_copy()
         if HomeScreen._start_checks_done:
             return
         try:
@@ -88,7 +93,19 @@ class HomeScreen(Screen):
         try:
             reports.copy_old_records(self.context.records, self.context.config, date.today())
         except (db.Error, OSError) as error:
-            print(f"Old records were not copied to the archive folders: {error}")
+            HomeScreen._copy_problem = str(error)
+
+    def _watch_copy(self) -> None:
+        if not self.winfo_exists():
+            return
+        if not HomeScreen._copy_problem:
+            self.app.after(1000, self._watch_copy)
+            return
+        self._notice.configure(
+            text="The old records were not copied to the archive folders. They are still in the database, and the"
+            f" copy is tried again at the next start. Check the folders in Admin.\n{HomeScreen._copy_problem}"
+        )
+        self._notice.pack(pady=(0, 10), before=self._welcome)
 
     # ----- navigation -----
 

@@ -21,7 +21,7 @@ from . import theme
 from .app import App, Screen, add_back_button
 from .chart import LineChart
 from .part_picture import PartPicture
-from .widgets import Column, Lamp, ScanEntry, Table
+from .widgets import AlertBar, Column, Lamp, ScanEntry, Table, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
 
@@ -53,9 +53,10 @@ class TestScreen(Screen):
         self._rig: Any = None
         self._events: queue.Queue[Any] = queue.Queue()
         self._last_trace_code = ""
-        self._alert_is_about_scan = False
         self._closing = False
         self._ending = False
+        self._has_ended = False  # the ending cable was rejected: the next part can begin
+        self._is_asking = False  # whether to leave
         self._views: dict[str, Any] = {}  # CAM1, CAM2 -> its CameraView
         self._cameras_are_ahead = False  # they look at the next cable already
         self._popup: tk.Toplevel | None = None
@@ -99,15 +100,9 @@ class TestScreen(Screen):
         parent.rowconfigure(2, weight=3)
         parent.rowconfigure((4, 5), weight=2)
         # The alert takes its space from the picture and charts, so nothing else moves.
-        self._alert_bar = tk.Frame(parent, background=theme.BAD)
-        self._alert_text = tk.Label(
-            self._alert_bar, background=theme.BAD, foreground="#ffffff", font="EolBold",
-            anchor="w", justify="left", padx=12, pady=6,
-        )  # fmt: skip
-        ttk.Button(self._alert_bar, text="Dismiss", command=self._alert_bar.grid_remove).pack(
-            side="right", padx=6, pady=4
-        )
-        self._alert_text.pack(side="left", fill="x", expand=True)
+        self._alerts = AlertBar(parent)
+        self._alerts.grid(row=0, column=0, sticky="ew", pady=(0, 6))
+        self._alerts.grid_remove()
         part = ttk.Frame(parent)
         part.grid(row=1, column=0, sticky="ew", pady=(0, 6))
         self._next = ttk.Button(part, text="Next model", command=self._next_model)
@@ -228,16 +223,16 @@ class TestScreen(Screen):
         try:
             allowed = self.context.files.employee_codes()
         except StationFileError as error:
-            self._alert("Employee codes", f"{error}.")
+            self._alerts.add("Employee codes", f"{error}.")
             return
         if code not in allowed:
             self._employee.clear()
-            self._alert(
+            self._alerts.add(
                 "Not authorized",
                 f"Employee code {code} is NOT AUTHORIZED to operate this machine. Please consult the supervisor.",
             )
             return
-        self._alert_bar.grid_remove()
+        self._alerts.clear()
         self._employee.lock()
         self._alc.open()
         self._say("Scan the ALC code")
@@ -267,11 +262,11 @@ class TestScreen(Screen):
             self._say("Scan the ALC code")
             if not isinstance(error, (SessionError, RigError, StationFileError)):
                 raise
-            self._alert("Cannot start", str(error))
+            self._alerts.add("Cannot start", str(error), key="start")
             return
         self._engine, self._rig = engine, rig
         self._next.state(["!disabled"])
-        self._alert_bar.grid_remove()
+        self._alerts.clear()
 
     def _show_part(self, setup: SessionSetup, cameras: Cameras | None) -> None:
         model = setup.model
@@ -312,12 +307,6 @@ class TestScreen(Screen):
 
     def _say(self, text: str, colour: str = theme.INK) -> None:
         self._message.configure(text=text, background=colour)
-
-    def _alert(self, title: str, text: str, about_scan: bool = False) -> None:
-        self._alert_is_about_scan = about_scan
-        room = self._stage.winfo_width() - 130  # beside the Dismiss button
-        self._alert_text.configure(text=f"{title}: {text}", wraplength=max(room, 300))
-        self._alert_bar.grid(row=0, column=0, sticky="ew", pady=(0, 6))
 
     def _show_specs(self, results: list[SpecResult] | None) -> None:
         rows = []
@@ -401,15 +390,15 @@ class TestScreen(Screen):
         match event:
             case events.MachineStatus():
                 self._show_machine(event)
-            case events.Message(text):
-                self._say(text)
+            case events.Message(text, is_bad):
+                self._say(text, theme.BAD if is_bad else theme.INK)
             case events.Alert(title, text):
-                self._alert(title, text)
-            case events.RigFault(text):
+                self._alerts.add(title, text)
+            case events.RigFault(text, source):
                 if text:
-                    self._alert("Machine", text)
+                    self._alerts.add("Machine", text, key=("fault", source))
                 else:
-                    self._alert_bar.grid_remove()
+                    self._alerts.remove(("fault", source))
             case events.Prompt(title, text):
                 messagebox.showinfo(title, text, parent=self)
                 self._engine.acknowledge()
@@ -420,8 +409,7 @@ class TestScreen(Screen):
             case events.CamerasJudged(results):
                 self._show_camera_results(results)
             case events.Judged(results, ok, cameras):
-                if self._alert_is_about_scan:  # it was about the previous cable
-                    self._alert_bar.grid_remove()
+                self._alerts.remove("scan")  # it was about the previous cable
                 self._show_specs(results)
                 self._next.state(["disabled"])
                 if not self._engine.expects_ng_cable:
@@ -441,14 +429,14 @@ class TestScreen(Screen):
             case events.ScanRecorded(result):
                 self._show_cables()
                 if result == SCAN_NG:
-                    self._alert(
+                    self._alerts.add(
                         "Label scan NG",
                         "Do NOT use this label. Paste it in the production log book as NG.",
-                        about_scan=True,
+                        key="scan",
                     )
                 elif result == SCAN_MISSING:
-                    self._alert(
-                        "Label not scanned", "No scan was received. The cable is marked ***.", about_scan=True
+                    self._alerts.add(
+                        "Label not scanned", "No scan was received. The cable is marked ***.", key="scan"
                     )
             case events.LotChanged(progress):
                 self._show_lot(progress)
@@ -465,15 +453,15 @@ class TestScreen(Screen):
                 if not self._ending:
                     self._next.state(["!disabled"])
             case events.EndingValidated():
-                self.after_idle(self.app.show, TestScreen)
+                self._has_ended = True
+                if not self._is_asking:
+                    self.after_idle(self.app.show, TestScreen)
 
     # ----- leaving -----
 
     def _next_model(self) -> None:
         """Finish this part and start over with another one."""
-        if not messagebox.askyesno(
-            "Next model", "Do you really want to move on to a different part?", parent=self
-        ):
+        if not confirm("Next model", "Do you really want to move on to a different part?", parent=self):
             return
         if not self._engine.production_started:  # nothing to finish
             self.app.show(TestScreen)
@@ -488,6 +476,8 @@ class TestScreen(Screen):
     def can_leave(self) -> bool:
         if self._engine is None:
             return True
+        if self._engine.production_started and not self._has_ended and not self._confirm_leaving():
+            return False
         self._say("Closing the session…")
         self.update_idletasks()
         engine, self._engine = self._engine, None
@@ -504,6 +494,19 @@ class TestScreen(Screen):
         if problems:
             messagebox.showwarning("Session closed", "\n\n".join(problems), parent=self)
         return True
+
+    def _confirm_leaving(self) -> bool:
+        self._is_asking = True  # testing goes on meanwhile
+        leaves = confirm(
+            "End the session",
+            f"Do you really want to stop testing {self._setup.model.part_number}?\n\nThe open lot is closed, even if"
+            " it is not full. Its label and the ending label are printed.",
+            parent=self,
+        )
+        self._is_asking = False
+        if self._has_ended and not leaves:
+            self.after_idle(self.app.show, TestScreen)
+        return leaves
 
     def _print_ending_label(self, engine: TestEngine) -> None:
         while True:

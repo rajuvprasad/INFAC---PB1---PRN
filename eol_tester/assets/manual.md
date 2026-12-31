@@ -49,7 +49,7 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 ![The test screen](manual_test.png)
 
 - **Message bar**, at the top: what to do next. It turns green for PASS and red for NG.
-- **Red bar** above the picture: a problem. Read it, then click **Dismiss**.
+- **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
 - **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
 - **Charts**: load and length of the cables tested today. Point at a chart to see the values of one cable.
@@ -74,7 +74,7 @@ If you scanned the wrong ALC code and have not started production, **Next model*
 
 ## Ending work
 
-Click **Main menu**. The label of the last lot and the ending label are printed. Paste the ending label in the log book. Then click **Exit**.
+Click **Main menu** and confirm with **Yes**. The label of the last lot and the ending label are printed. Paste the ending label in the log book. Then click **Exit**.
 
 If the ending label does not print, check the printer and click **Retry**.
 
@@ -85,12 +85,15 @@ If the ending label does not print, check the printer and click **Retry**.
 - **Has no lot label settings**: set the lot size of the part in *Lot labels*.
 - **No port is set** or **cannot open** a port: check the cable, then the port in *Port settings*. Another program may be using the port.
 - **PLC: no answer**: check that the machine is on and connected. Testing continues by itself when the PLC answers again.
+- **Connection lost**: check the cable of the sensor. Then click **Main menu** and start again.
+- **Testing has stopped**: something unexpected happened. Look in *Work data* whether the last cable was saved. Then click **Main menu** and start again. If it happens again, tell the person who looks after the computer what the message says.
 - **Label not printed**: check that the printer is on, has labels and shows no error. The cable is saved, but it has no label.
 - **Lot label not printed**: print it again in *Lot labels*.
 - **Cable not saved**: the database could not be reached. The cable has no label and is not counted. Test it again.
 - **Camera is switched on but no device is chosen**: choose the camera in *Vision settings*, or switch it off there.
 - **Camera not responding**: check the USB cable of the camera. It is tried again with every cable.
 - **Camera picture not stored**: the result is saved, only the picture is missing. Ask the person who looks after the computer.
+- **The old records were not copied**, on the main menu: check that both archive folders in *Admin* can be reached. Nothing is lost, and the copy is tried again at the next start.
 - **Is missing or empty**: a file in the folder *station_files* must be filled in. Ask the person who looks after the computer.
 - **The EOL Tester is already open**: use the window that is open. Only one can run at a time.
 
@@ -108,7 +111,7 @@ The application also copies old results to the two archive folders by itself whe
 
 ## Lot labels
 
-**To print a lot label again:** choose the date and the part, click the lot in the list, and click **Print again**. Lots in red have not been printed.
+**To print a lot label again:** choose the date and the part, click the lot in the list, and click **Print again**. Lots in red have not been printed. If the label was printed before, destroy the old one, so that no serial is used twice.
 
 **To set the lot size:** choose the part and the label template, enter the lot size, and click **Save**. Every part needs this before it can be tested.
 
@@ -120,6 +123,8 @@ You need a login. Click a part in the list to change it, or **New part** to add 
 - **Specifications**: one line for each device. L1 to L4 are loads, P1 to P4 are lengths. A cable passes when all its values are within the normal limits, or exactly on them. Fill in the fields and click **Add / replace**. To change a line, click it first.
 - **Sensor labels**: click a line, type the text for on and off, and drag the label to its place on the picture. **Reset all** clears all 16 labels.
 
+When you save a part that already exists, the application lists what you changed. Check the limits, then click **Yes**. It also asks before you leave a part that is not saved.
+
 **Delete part** removes the part from the list. Its test results are kept.
 
 ## Vision settings
@@ -127,7 +132,7 @@ You need a login. Click a part in the list to change it, or **New part** to add 
 You need a login. Choose a camera at the top, then one of its checks: **Stripes**, **Object** or **Optical Measurement**.
 
 - **Configure…**: choose the device, its size and its picture settings. Set these first. After a change of the size or the exposure, teach the parts again.
-- **Camera checks the parts**: switches the camera on or off for testing. It is saved at once.
+- **Camera checks the parts**: switches the camera on or off for testing. It is saved at once. While it is off, cables pass without its checks.
 - **Teach New Part**: put a good cable in the fixture, click **Capture Frame**, and follow the steps on the right. For the stripes, choose their real colours, even if the picture looks different.
 - **Calibrate…**: needed once for each camera before the optical measurement. Click two points whose distance you know, and type the distance.
 - **Run Test**: judges the cable in the fixture as in testing. Try a good cable and a bad one after teaching.
@@ -137,7 +142,7 @@ Teach a part again when the camera or lamp was moved, or when the part itself ha
 
 ## Port settings
 
-Choose the port and baud rate of each device, and the names of the two label printers. Click **Save**.
+Choose the port and baud rate of each device, and the names of the two label printers. Click **Save**. If this replaces an earlier setting, the application shows the old and the new one and asks first.
 
 To check the connections, click **Connect**. **Read PLC** shows the state of the machine, and **Read L1** to **Read L4** ask a load cell for its value. Length values appear when the sensors send them. Click **Disconnect** when you are done.
 
