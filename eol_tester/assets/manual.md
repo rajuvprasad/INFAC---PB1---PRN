@@ -11,11 +11,11 @@ If **Test** is grey, the machine ID or the archive folders are not set. See *Adm
 ## Testing cables
 
 1. Click **Test**.
-2. Enter your **employee code**. Only codes approved for this machine are accepted.
-3. Scan the **ALC code** of the part. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
-4. The message says **Please validate the NG cable**. Test a cable that is known to be bad. This proves that the machine can find a bad cable.
+2. Enter your **employee code** in the yellow box at the bottom right. Only codes approved for this machine are accepted.
+3. Scan the **ALC code** of the part into the blue box beside it. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
+4. The message says **Please validate the NG cable**. Put in a cable that is known to be bad, and start the machine: press its start button, or click the green **START** at the top right. This proves that the machine can find a bad cable.
 5. If the machine rejects it, a starting label is printed. Paste it in the log book and click **OK**. If the machine accepts it, repeat the validation.
-6. When the message says **Ready for the next cable**, put in the next cable and run the machine. On a machine with cameras, leave the cable in place while the message asks for it.
+6. When the message says **Ready for the next cable**, put in the next cable and start the machine in the same way. On a machine with cameras, leave the cable in place while the message asks for it.
 7. The result appears by itself:
 - **PASS**: a label is printed. Scan it, as described in the next section.
 - **NG**: put the cable aside as NG. No label is printed. The result stays on the screen for two seconds.
@@ -49,6 +49,7 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 ![The test screen](manual_test.png)
 
 - **Message bar**, at the top: what to do next. It turns green for PASS and red for NG.
+- **START**, at the top right: starts the machine, like its own start button. **Keep your hands out of the machine before you click it.** It is grey while the machine is away from its home position, and until the last cable is finished.
 - **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
 - **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
@@ -68,12 +69,12 @@ If a lot label did not print, the lot is still saved. Print it again in **Lot la
 
 ## Changing to another part
 
-1. Click **Next model**, next to the part name, and confirm. The button is grey while a cable is being tested or scanned.
+1. Click the yellow button **CLICK HERE TO MOVE TO NEXT MODEL** at the bottom, and confirm. The button is pale while a cable is being tested or scanned.
 2. Test a cable that is known to be bad, as at the start. Repeat this until the machine rejects it.
 3. The label of the last lot and the ending label are printed. Paste the ending label in the log book.
 4. Enter your employee code and scan the ALC code of the next part.
 
-If you scanned the wrong ALC code and have not started production, **Next model** goes straight back to the employee code.
+If you scanned the wrong ALC code and have not started production, the same button goes straight back to the employee code.
 
 ## Ending work
 
