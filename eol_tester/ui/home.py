@@ -23,6 +23,7 @@ class HomeScreen(Screen):
                 ("Work data", self._open_work_data, True),
                 ("Lot labels", self._open_lot_labels, False),
                 ("Model settings", self._open_model_settings, True),
+                ("Vision settings", self._open_vision_settings, True),
                 ("Port settings", self._open_ports, True),
                 ("Admin", self._open_admin, False),
                 ("User manual", self._open_manual, False),
@@ -110,6 +111,19 @@ class HomeScreen(Screen):
         from .model_settings import ModelSettingsScreen
 
         self.app.show(ModelSettingsScreen)
+
+    def _open_vision_settings(self) -> None:
+        try:
+            from .vision.page import VisionSettingsScreen
+        except ImportError as error:
+            messagebox.showerror(
+                "Vision settings",
+                f"The cameras need packages that are not installed ({error}).\n\n"
+                "Install them with: pip install -r requirements.txt",
+                parent=self,
+            )
+            return
+        self.app.show(VisionSettingsScreen)
 
     def _open_ports(self) -> None:
         from .port_settings import PortSettingsScreen

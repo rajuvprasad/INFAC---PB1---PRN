@@ -48,10 +48,15 @@ def app(db, dialogs, tmp_path, monkeypatch):
         create_rig=lambda: SimulatedRig(files.process_status(), speed=0.3), simulated=True,
     )  # fmt: skip
     demo._seed(context)
-    try:
-        window = App(context)
-    except tk.TclError as error:
-        pytest.skip(f"no display: {error}")
+    for attempt in range(5):
+        try:
+            window = App(context)
+            break
+        except tk.TclError as error:  # on Windows Tk now and then cannot read its own files
+            problem = error
+            time.sleep(0.2)
+    else:
+        pytest.skip(f"no display: {problem}")
     monkeypatch.setattr(window, "report_callback_exception", _fail)
     yield window
     window.destroy()

@@ -15,7 +15,7 @@ If **Test** is grey, the machine ID or the archive folders are not set. See *Adm
 3. Scan the **ALC code** of the part. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
 4. The message says **Please validate the NG cable**. Test a cable that is known to be bad. This proves that the machine can find a bad cable.
 5. If the machine rejects it, a starting label is printed. Paste it in the log book and click **OK**. If the machine accepts it, repeat the validation.
-6. When the message says **Ready for the next cable**, put in the next cable and run the machine.
+6. When the message says **Ready for the next cable**, put in the next cable and run the machine. On a machine with cameras, leave the cable in place while the message asks for it.
 7. The result appears by itself:
 - **PASS**: a label is printed. Scan it, as described in the next section.
 - **NG**: put the cable aside as NG. No label is printed. The result stays on the screen for two seconds.
@@ -30,6 +30,20 @@ After a PASS, the box **Printed label scan** opens. Start scanning the printed l
 
 A cable with scan result NG or \*\*\* still counts as a good cable in the lot.
 
+## Camera checks
+
+Only on a machine with cameras. The live pictures are beside the picture of the part. A cable passes only when the cameras pass it too.
+
+- **PASS**: everything that was taught for this part is right.
+- **NG**: something is wrong: the stripes, the part itself, or the length of the cap or foam.
+- **ERROR**: the camera could not judge the cable, or the cap has a different colour. Look for something that covers the cable, a lamp that is off, or a dirty lens. The cable counts as NG.
+- **NO CABLE**: the camera found no cable. If the message says that nothing was saved, put the cable in and test it again. Otherwise it was taken out too early, and it is saved as NG.
+- **NOTHING TAUGHT**: this camera does not check this part.
+
+When a cable fails, a window shows for a few seconds what the camera found. You do not have to close it. The picture that was judged stays on the screen until the next cable.
+
+If good cables keep failing, tell the Line Supervisor. The part may have to be taught again, for example after a camera or lamp was moved.
+
 ## Reading the test screen
 
 ![The test screen](manual_test.png)
@@ -37,7 +51,7 @@ A cable with scan result NG or \*\*\* still counts as a good cable in the lot.
 - **Message bar**, at the top: what to do next. It turns green for PASS and red for NG.
 - **Red bar** above the picture: a problem. Read it, then click **Dismiss**.
 - **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
-- **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is grey when the camera is off, and orange when it reports OK and NG at the same time.
+- **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
 - **Charts**: load and length of the cables tested today. Point at a chart to see the values of one cable.
 - **Table at the top right**: the limits of the part, and the values and results of the last cable. *Unreadable* means that a sensor sent no usable value; the cable is then NG.
 - **Current lot**: how many good cables are in the lot, and its first and last code.
@@ -74,6 +88,9 @@ If the ending label does not print, check the printer and click **Retry**.
 - **Label not printed**: check that the printer is on, has labels and shows no error. The cable is saved, but it has no label.
 - **Lot label not printed**: print it again in *Lot labels*.
 - **Cable not saved**: the database could not be reached. The cable has no label and is not counted. Test it again.
+- **Camera is switched on but no device is chosen**: choose the camera in *Vision settings*, or switch it off there.
+- **Camera not responding**: check the USB cable of the camera. It is tried again with every cable.
+- **Camera picture not stored**: the result is saved, only the picture is missing. Ask the person who looks after the computer.
 - **Is missing or empty**: a file in the folder *station_files* must be filled in. Ask the person who looks after the computer.
 - **The EOL Tester is already open**: use the window that is open. Only one can run at a time.
 
@@ -83,7 +100,9 @@ If the problem stays, click **Support** in the main menu for contact details.
 
 Shows all test results. Choose the dates, the part and the result, and click **Search**. **Export CSV** saves the list in a file that Excel can open.
 
-**Archive** moves old results from the database to a file in the folder *Archive Data* on the desktop. Choose how many days to keep, click **Archive** and log in. The results are deleted from the database only after the file is written.
+Click a result to see the pictures the cameras took of that cable. Click a picture to see it large.
+
+**Archive** moves old results from the database to a file in the folder *Archive Data* on the desktop. Choose how many days to keep, click **Archive** and log in. The results are deleted from the database only after the file is written. Their pictures are deleted with them.
 
 The application also copies old results to the two archive folders by itself when it starts. Those results stay in the database.
 
@@ -103,6 +122,19 @@ You need a login. Click a part in the list to change it, or **New part** to add 
 
 **Delete part** removes the part from the list. Its test results are kept.
 
+## Vision settings
+
+You need a login. Choose a camera at the top, then one of its checks: **Stripes**, **Object** or **Optical Measurement**.
+
+- **Configure…**: choose the device, its size and its picture settings. Set these first. After a change of the size or the exposure, teach the parts again.
+- **Camera checks the parts**: switches the camera on or off for testing. It is saved at once.
+- **Teach New Part**: put a good cable in the fixture, click **Capture Frame**, and follow the steps on the right. For the stripes, choose their real colours, even if the picture looks different.
+- **Calibrate…**: needed once for each camera before the optical measurement. Click two points whose distance you know, and type the distance.
+- **Run Test**: judges the cable in the fixture as in testing. Try a good cable and a bad one after teaching.
+- **Re-teach** and **Delete**: click the part in the list first.
+
+Teach a part again when the camera or lamp was moved, or when the part itself has changed.
+
 ## Port settings
 
 Choose the port and baud rate of each device, and the names of the two label printers. Click **Save**.
@@ -115,6 +147,6 @@ You need a login.
 
 - **Machine ID**: three characters. The last one is part of every traceability code.
 - **Archive folders**: two different folders for the copies of old results, for example on two different disks.
-- **Employees**: people who can log in to *Admin*, *Model settings* and the archive. To change a person, click the line. Leave the password empty to keep it.
+- **Employees**: people who can log in to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it.
 
 The employee codes for testing are a separate list, in the file *EmployeeCodes.txt* in the folder *station_files*.

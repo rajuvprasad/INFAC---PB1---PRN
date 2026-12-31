@@ -2,8 +2,8 @@
 
 Tests finished control cables at the end of the production line. It reads load cells and length
 sensors over serial ports, follows a PLC over Modbus RTU, judges each cable against the limits of
-its part, prints and checks the cable label, groups good cables into lots, and stores every result
-in MySQL.
+its part, checks it with up to two cameras, prints and checks the cable label, groups good cables into
+lots, and stores every result in MySQL.
 
 Written in Python with tkinter. The earlier C# / Access version is on the
 [`csharp-legacy`](../../tree/csharp-legacy) branch.
@@ -60,7 +60,11 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 
 6. Start with `python main.py`. In **Admin**, set the machine ID and both archive folders;
    testing stays locked until then. Set the ports in **Port settings**, the parts in **Model
-   settings**, and the lot size of each part in **Lot labels**.
+   settings**, and the lot size of each part in **Lot labels**. For a station with cameras, see
+   [Cameras](#cameras).
+
+**When updating an existing installation**, run `pip install -r requirements.txt` and `python db.py`
+again. This adds what is new and keeps all data.
 
 ## Station files
 
@@ -82,6 +86,8 @@ templates. Lists are separated by commas. PLC addresses are hexadecimal after th
 | `BarcodePrintFileNames.txt` | Cable label templates to choose from; `NO_BARCODE_PRINT_FILE` means no label |
 | `LotLabelPrintFileNames.txt` | Lot label templates to choose from |
 | `EOL_LOG_BOOK_STARTING_ENTRY.prn`, `EOL_LOG_BOOK_ENDING_ENTRY.prn` | Log book labels printed at the start and end of a session |
+| `PushButtonPLCAddress.txt` | Optional, for [cameras](#cameras): the machine's start button, an input such as `P0007` or a coil such as `M0007` |
+| `VisionResultPLCAddress.txt` | Optional, for [cameras](#cameras): two coils that are switched on when the cameras say OK and NG, such as `M0088,M0089` |
 
 Templates are sent to the printer as they are, after these placeholders are filled in:
 
@@ -93,6 +99,43 @@ Templates are sent to the printer as they are, after these placeholders are fill
 - **Log book:** `@partNumber@ @alcCode@ @ddMMyy@ @HH:mm:ss@`
 
 `demo/station_files` is a complete example.
+
+## Cameras
+
+Up to two USB cameras can check every cable. They are off until they are switched on in **Vision
+settings**; a station without cameras does not need any of this.
+
+1. In **Vision settings**, press **Configure…** for each camera and choose its device, size and picture
+   settings. Two cameras are called camera 1 and 2 here, whatever number Windows gives them.
+2. Teach the checks each part needs. A camera only runs the checks that were taught for the part:
+
+   | Check | What it looks at |
+   | --- | --- |
+   | Stripes | Colour of the cable, and the number, colour and spacing of the painted stripes |
+   | Object | That the taught object is there, by comparing pictures |
+   | Optical measurement | A, from the tip of the cap to the foam, and B, the length of the foam, in mm; also the colour of the cap. Calibrate the camera first |
+
+3. Try each one with **Run Test**, with a good and a bad cable.
+4. Tick **Camera 1 checks the parts**, and the same for camera 2.
+
+A cable passes when its measured values are within the limits *and* no camera says NG or ERROR. ERROR
+means that the picture could not be judged. The known bad cable at the start and end of a session is
+not checked.
+
+**When the pictures are taken.** With `PushButtonPLCAddress.txt`, when the operator presses the start
+button, so the cable can be taken out as soon as the machine is done. If the cameras then find no
+cable, nothing is saved. Without the file, the pictures are taken when the lengths arrive, and the
+message bar asks the operator to leave the cable in place.
+
+**Signal to the PLC.** Nothing is sent unless `VisionResultPLCAddress.txt` exists. Then the first coil is
+on after OK and the second after NG or ERROR, until the cable is finished. The PLC program has to be made
+for it: check with the PLC programmer that both coils are free.
+
+**Files.** Everything is kept in `vision_data/` beside `config.ini`, and Git ignores it: the settings, the
+taught parts (`vision_models/`), and the pictures of the last 30 days (`vision_captures/`). Back it up
+together with `config.ini`. The formats are those of the EOL_TESTER application, so its
+`vision_config.json`, `camera_cfg.ini` and `vision_models/` can be copied here. A smaller picture of every cable is
+stored with its result in MySQL and shown in **Work data**.
 
 ## Importing the Access data
 
@@ -117,7 +160,7 @@ correctly.
 2. A known bad cable is tested first. Production starts only after the machine rejects it. The log book
    start label is printed.
 3. For each cable, the peak load and the lengths are compared with the part's limits. A value that is
-   missing or unreadable fails the cable.
+   missing or unreadable fails the cable, and so does a [camera](#cameras) that finds something wrong.
 4. A good cable is stored, gets a trace code and a printed label, and waits for the label to be
    scanned. The scan is recorded as `OK`, `NG` (wrong label) or `***` (not scanned).
 5. When the lot size is reached, a lot label is printed. Leaving the screen, or midnight, closes a partial lot.
@@ -133,7 +176,8 @@ The [user manual](eol_tester/assets/manual.md) explains this for operators. The 
 - At start-up, once a day: if anything is older than 120 days, a copy of all records older than 90 days
   goes to both archive folders. Nothing is deleted.
 - **Work data > Archive** writes records older than 60, 90 or 120 days to `Desktop/Archive Data` and
-  then deletes them from the database. If the file cannot be written, nothing is deleted.
+  then deletes them from the database. If the file cannot be written, nothing is deleted. The camera
+  pictures stored with those records are deleted too; they are not part of the file.
 
 ## Development
 
@@ -152,4 +196,5 @@ screen tests open real windows and are skipped without a display.
 | `eol_tester/engine.py` | The test cycle; runs in the background and sends events to the screen |
 | `eol_tester/lots.py`, `labels.py`, `printing.py` | Lots, label contents, printers |
 | `eol_tester/hardware/` | Serial devices, PLC and the simulator |
+| `eol_tester/vision/` | The cameras and their checks; `inspection.py` runs them for the test cycle |
 | `eol_tester/data/`, `db.py`, `schema.sql` | MySQL |

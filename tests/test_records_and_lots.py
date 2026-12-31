@@ -65,7 +65,7 @@ def test_trace_code_format():
 def test_serials_count_up_and_restart_each_day(records):
     assert save(records).serial == "0000001"
     assert save(records).serial == "0000002"
-    assert save(records, ok=False) is None
+    assert save(records, ok=False) > 0, "the ID of the record"
     assert save(records).trace_code == "260305I1G1A0000003"
     assert save(records, datetime(2026, 3, 6, 0, 1)).serial == "0000001"
 

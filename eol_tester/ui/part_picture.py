@@ -103,6 +103,8 @@ class PartPicture(tk.Canvas):
                 text=text, anchor="nw", fill=colour, tags=("label", tag),
                 font=(family, max(8, round(size * max(scale, 0.7))), "bold" if bold else "normal"),
             )  # fmt: skip
+            if self._on_move is None:  # not while placing labels: keep them all readable
+                self.move(item, min(0, self.winfo_width() - 6 - self.bbox(item)[2]), 0)
             x1, y1, x2, y2 = self.bbox(item)
             box = self.create_rectangle(x1 - 4, y1 - 2, x2 + 4, y2 + 2, fill="#ffffff", outline=colour, tags=("label", tag))
             self.tag_lower(box, item)

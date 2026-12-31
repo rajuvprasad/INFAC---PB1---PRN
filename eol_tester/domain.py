@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 
 LOAD_DEVICES = ("L1", "L2", "L3", "L4")
 LENGTH_DEVICES = ("P1", "P2", "P3", "P4")
@@ -59,6 +60,36 @@ class Model:
     supplier_section: str = ""
     specs: list[Spec] = field(default_factory=list)
     sensors: list[SensorLabel] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CheckReading:
+    """What one camera check found on a cable."""
+
+    check: str  # STRIPES, OBJECT or OPTICAL
+    verdict: str  # PASS, NG or ERROR
+    text: str  # what it measured or saw
+    problem: str = ""  # why it is not a pass
+
+
+@dataclass(frozen=True)
+class CameraResult:
+    """What one camera found on a cable. A cable passes when no camera says NG or ERROR."""
+
+    camera: str  # CAM1 or CAM2
+    verdict: str = ""  # PASS, NG or ERROR; empty when nothing is taught for the part
+    readings: tuple[CheckReading, ...] = ()
+    no_cable: bool = False
+    picture: Any = None  # the image that was judged, with the findings drawn on it
+    picture_file: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.verdict in ("", "PASS")
+
+    @property
+    def problems(self) -> str:
+        return "; ".join(f"{r.check} {r.verdict}: {r.problem or r.text}" for r in self.readings if r.verdict != "PASS")
 
 
 @dataclass

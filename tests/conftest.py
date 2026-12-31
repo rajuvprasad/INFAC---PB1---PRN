@@ -12,9 +12,21 @@ import pytest
 
 from eol_tester.config import DatabaseConfig
 from eol_tester.db import Database
+from eol_tester.vision import config as vision_config
 
 # The process id keeps test runs in parallel apart.
 TEST_DATABASE = f"eol_tester_pytest_{os.getpid()}"
+
+
+@pytest.fixture(autouse=True)
+def vision_folder(tmp_path):
+    """Keep the tests away from the cameras and taught parts of this station.
+
+    The setting is not put back afterwards: a check may still be running in the background,
+    and it must not write to the station's folder either.
+    """
+    vision_config.use_folder(tmp_path / "vision_data")
+    return tmp_path / "vision_data"
 
 
 @pytest.fixture(scope="session")

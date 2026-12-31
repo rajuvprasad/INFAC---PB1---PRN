@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from ..db import Database, Row
+from mysql.connector import errorcode
+
+from ..db import Database, Error, Row
 from ..domain import DEVICES
 
 SCAN_OK = "OK"
@@ -19,6 +21,7 @@ GRAPH_POINTS = 1000
 class SavedCable:
     serial: str
     trace_code: str
+    record_id: int = 0
 
 
 def make_trace_code(when: datetime, machine_id: str, serial: int) -> str:
@@ -54,6 +57,7 @@ class TestRecords:
         camera: str,
         employee_code: str,
         when: datetime,
+        camera_2: str = "",
     ) -> SavedCable:
         """Save a good cable and give it the next serial of the day.
 
@@ -71,8 +75,8 @@ class TestRecords:
             serial = int(row["RUNNING_LOT_NUMBER"]) + 1 if row else 1
             saved = SavedCable(f"{serial:07d}", make_trace_code(when, machine_id, serial))
 
-            self._insert(
-                cursor, machine_id, part_number, readings, camera, employee_code, when, "OK", saved
+            record_id = self._insert(
+                cursor, machine_id, part_number, readings, camera, camera_2, employee_code, when, "OK", saved
             )
             cursor.execute(
                 "INSERT INTO TBL_PART_RUNNING_SERIAL (PART_NUMBER, TEST_DAY_DATE,"
@@ -83,7 +87,7 @@ class TestRecords:
                 " RUNNING_LOT_NUMBER = new.RUNNING_LOT_NUMBER",
                 (part_number, when.date(), when, saved.trace_code, saved.serial),
             )
-        return saved
+        return replace(saved, record_id=record_id)
 
     def save_ng(
         self,
@@ -94,14 +98,17 @@ class TestRecords:
         camera: str,
         employee_code: str,
         when: datetime,
-    ) -> None:
+        camera_2: str = "",
+    ) -> int:
+        """Save a bad cable and return the ID of its record."""
         with self._db.transaction() as cursor:
-            self._insert(
+            return self._insert(
                 cursor,
                 machine_id,
                 part_number,
                 readings,
                 camera,
+                camera_2,
                 employee_code,
                 when.replace(microsecond=0),
                 "NG",
@@ -110,15 +117,15 @@ class TestRecords:
 
     @staticmethod
     def _insert(
-        cursor, machine_id, part_number, readings, camera, employee_code, when, status, saved
-    ) -> None:
+        cursor, machine_id, part_number, readings, camera, camera_2, employee_code, when, status, saved
+    ) -> int:
         values = [readings.get(device) for device in DEVICES]
         values = [None if v is None or math.isnan(v) else v for v in values]
         cursor.execute(
             "INSERT INTO TBL_TEST_DATA (TD_MACHINE_ID, TD_PART_NUMBER, TD_LOT_NUMBER,"
             " TD_TRACEABILITY_CODE, TD_RECORD_DATE, TD_DATETIME, L1, L2, L3, L4, P1, P2, P3, P4,"
-            " CAM1, TD_OVERALL_STATUS, TD_EMPLOYEE_CODE)"
-            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            " CAM1, CAM2, TD_OVERALL_STATUS, TD_EMPLOYEE_CODE)"
+            " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (
                 machine_id,
                 part_number,
@@ -128,10 +135,33 @@ class TestRecords:
                 when,
                 *values,
                 camera or None,
+                camera_2 or None,
                 status,
                 employee_code,
             ),
         )
+        return cursor.lastrowid
+
+    # ----- the cameras' pictures -----
+
+    def save_picture(self, record_id: int, camera: str, picture: bytes) -> None:
+        self._db.execute(
+            "INSERT INTO TBL_TEST_IMAGES (TI_RESULT_ID, TI_CAMERA, TI_IMAGE) VALUES (%s, %s, %s)",
+            (record_id, camera, picture),
+        )
+
+    def pictures(self, record_id: int) -> dict[str, bytes]:
+        """Camera -> its picture of the cable. The pictures are deleted with their record."""
+        try:
+            rows = self._db.query(
+                "SELECT TI_CAMERA, TI_IMAGE FROM TBL_TEST_IMAGES WHERE TI_RESULT_ID = %s ORDER BY TI_CAMERA",
+                (record_id,),
+            )
+        except Error as error:
+            if error.errno == errorcode.ER_NO_SUCH_TABLE:  # a database from before the cameras
+                return {}
+            raise
+        return {row["TI_CAMERA"]: bytes(row["TI_IMAGE"]) for row in rows}
 
     def set_scan_result(self, part_number: str, trace_code: str, result: str) -> None:
         self._db.execute(

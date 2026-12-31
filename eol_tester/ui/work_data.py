@@ -9,6 +9,7 @@ from ..db import Row
 from ..reports import REPORT_COLUMNS, archive_and_delete, write_csv
 from .app import App, Screen, add_back_button
 from .login import ask_login
+from .pictures import PicturePanel
 from .widgets import Column, DateField, Table, labelled
 
 ALL = "ALL"
@@ -32,13 +33,19 @@ class WorkDataScreen(Screen):
         top.pack(fill="x", pady=(0, 10))
         self._build_search(top)
         self._build_archive(top)
+        results = ttk.Frame(self)
+        results.pack(fill="both", expand=True)
+        results.rowconfigure(0, weight=1)
+        results.columnconfigure(0, weight=1)
         self._table = Table(
-            self,
+            results,
             [Column("NO", "NO", 50)]
             + [Column(key, title, WIDE.get(key, 75)) for key, title in REPORT_COLUMNS.items()],
+            on_select=self._show_pictures,
             horizontal=True,
         )
-        self._table.pack(fill="both", expand=True)
+        self._table.grid(row=0, column=0, sticky="nsew")
+        self._pictures = PicturePanel(results)
 
     def on_show(self) -> None:
         self._search()
@@ -104,6 +111,15 @@ class WorkDataScreen(Screen):
     def _show_rows(self) -> None:
         self._table.show({"NO": n, **row} for n, row in enumerate(self._rows, start=1))
         self._count.configure(text=f"{len(self._rows):,} records")
+        self._pictures.grid_remove()
+
+    def _show_pictures(self, index: int) -> None:
+        """What the cameras saw. The panel only takes its space once there is something to show."""
+        row = self._rows[index]
+        pictures = self.context.records.pictures(row["ID"])
+        if pictures or self._pictures.winfo_ismapped():
+            self._pictures.show(row["TD_TRACEABILITY_CODE"] or f"Cable {index + 1}", pictures)
+            self._pictures.grid(row=0, column=1, sticky="ns")
 
     def _export(self) -> None:
         if not self._rows:

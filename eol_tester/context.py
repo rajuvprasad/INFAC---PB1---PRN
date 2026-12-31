@@ -16,6 +16,7 @@ from .hardware.serial_rig import SerialRig
 from .hardware.simulator import SimulatedRig
 from .printing import FolderPrinter, Printer, SystemPrinter
 from .station_files import StationFiles
+from .vision import config as vision_config
 
 
 @dataclass
@@ -32,6 +33,7 @@ class AppContext:
     lots: Lots = field(init=False)
 
     def __post_init__(self) -> None:
+        vision_config.use_folder(self.config.path.parent / vision_config.FOLDER_NAME)
         self.employees = Employees(self.database)
         self.models = Models(self.database)
         self.records = TestRecords(self.database)

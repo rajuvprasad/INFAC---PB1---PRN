@@ -4,13 +4,14 @@ import math
 import queue
 import tkinter as tk
 from datetime import date
+from functools import partial
 from tkinter import messagebox, ttk
 from typing import Any
 
 from .. import engine as events
 from ..data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK
-from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, SpecResult
-from ..engine import SessionSetup, TestEngine
+from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, CameraResult, SpecResult
+from ..engine import Cameras, SessionSetup, TestEngine
 from ..hardware.rig import RigError
 from ..hardware.simulator import SimulatedRig
 from ..printing import PrintError
@@ -55,6 +56,9 @@ class TestScreen(Screen):
         self._alert_is_about_scan = False
         self._closing = False
         self._ending = False
+        self._views: dict[str, Any] = {}  # CAM1, CAM2 -> its CameraView
+        self._cameras_are_ahead = False  # they look at the next cable already
+        self._popup: tk.Toplevel | None = None
 
         self.columnconfigure(0, weight=11, uniform="half")
         self.columnconfigure(1, weight=10, uniform="half")
@@ -111,8 +115,13 @@ class TestScreen(Screen):
         self._next.state(["disabled"])
         self._part_name = ttk.Label(part, text="Model name - part number", style="Heading.TLabel", anchor="center")
         self._part_name.pack(side="left", fill="x", expand=True)
-        self._picture = PartPicture(parent)
-        self._picture.grid(row=2, column=0, sticky="nsew")
+        # The part, and beside it what the cameras see on a station that has them.
+        self._stage = ttk.Frame(parent)
+        self._stage.grid(row=2, column=0, sticky="nsew")
+        self._stage.rowconfigure(0, weight=1)
+        self._stage.columnconfigure(0, weight=1, uniform="stage")
+        self._picture = PartPicture(self._stage)
+        self._picture.grid(row=0, column=0, sticky="nsew")
 
         lamps = ttk.Frame(parent)
         lamps.grid(row=3, column=0, sticky="ew", pady=8)
@@ -184,6 +193,7 @@ class TestScreen(Screen):
             + [Column(device, device, 48) for device in DEVICES]
             + [
                 Column("CAM1", "CAM", 50),
+                Column("CAM2", "CAM2", 55),
                 Column("TD_OVERALL_STATUS", "RESULT", 60),
                 Column("TD_BARCODE_SCAN_RESULT", "SCAN", 50),
             ],
@@ -249,9 +259,10 @@ class TestScreen(Screen):
                 emit=self._events.put,
             )
             self._setup = setup
-            self._show_part(setup)
+            self._show_part(setup, engine.cameras)
             engine.start()
         except Exception as error:
+            self._show_cameras(None)
             self._alc.open()
             self._say("Scan the ALC code")
             if not isinstance(error, (SessionError, RigError, StationFileError)):
@@ -262,7 +273,7 @@ class TestScreen(Screen):
         self._next.state(["!disabled"])
         self._alert_bar.grid_remove()
 
-    def _show_part(self, setup: SessionSetup) -> None:
+    def _show_part(self, setup: SessionSetup, cameras: Cameras | None) -> None:
         model = setup.model
         self._part_name.configure(text=f"{model.model_name} - {model.part_number}")
         self._picture.set_image(model.image_path)
@@ -271,14 +282,31 @@ class TestScreen(Screen):
         self._show_specs(None)
 
         used = {spec.device for spec in model.specs} | {"L1", "P1", "P2"}
-        self._cables.show_columns(
-            ["TD_LOT_NUMBER", *(d for d in DEVICES if d in used), "CAM1", "TD_OVERALL_STATUS", "TD_BARCODE_SCAN_RESULT"]
-        )
+        shown = {"TD_LOT_NUMBER", "CAM1", "TD_OVERALL_STATUS", "TD_BARCODE_SCAN_RESULT"} | used
+        if cameras and "cam2" in cameras.checks:
+            shown.add("CAM2")
+        self._cables.show_columns(shown)
         points = self.context.records.recent_readings(model.part_number, date.today())
         for chart in (self._load_chart, self._length_chart):
             chart.show_series([d for d in DEVICES if d in used])
             chart.load(points)
         self._show_cables()
+        self._show_cameras(cameras)
+
+    def _show_cameras(self, cameras: Cameras | None) -> None:
+        for view in self._views.values():
+            view.destroy()
+        self._views = {}
+        self._stage.columnconfigure((1, 2), weight=0, uniform="")
+        if cameras is None:
+            return
+        from .camera_view import CameraView
+
+        for column, (source, checks) in enumerate(cameras.checks.items(), start=1):
+            view = CameraView(self._stage, source.upper(), checks, partial(cameras.stream, source))
+            view.grid(row=0, column=column, sticky="nsew", padx=(8, 0))
+            self._stage.columnconfigure(column, weight=1, uniform="stage")
+            self._views[source.upper()] = view
 
     # ----- showing -----
 
@@ -287,7 +315,7 @@ class TestScreen(Screen):
 
     def _alert(self, title: str, text: str, about_scan: bool = False) -> None:
         self._alert_is_about_scan = about_scan
-        room = self._picture.winfo_width() - 130  # beside the Dismiss button
+        room = self._stage.winfo_width() - 130  # beside the Dismiss button
         self._alert_text.configure(text=f"{title}: {text}", wraplength=max(room, 300))
         self._alert_bar.grid(row=0, column=0, sticky="ew", pady=(0, 6))
 
@@ -328,6 +356,26 @@ class TestScreen(Screen):
         self._lamps["CAMERA"].set(CAMERA_COLOURS[status.camera], f"CAMERA\n{status.camera}")
         self._picture.set_labels(self._setup.model.sensors, status.sensors)
 
+    def _show_verdict(self, ok: bool, cameras: tuple[CameraResult, ...]) -> None:
+        if ok:
+            self._say("PASS", theme.GOOD)
+        elif any(camera.no_cable for camera in cameras):
+            self._say("NG - NO CABLE", theme.WARNING)
+        else:
+            failed = " and ".join(camera.camera for camera in cameras if not camera.ok)
+            self._say(f"NG - {failed}" if failed else "NG", theme.BAD)
+
+    def _show_camera_results(self, results: list[CameraResult]) -> None:
+        for result in results:
+            self._views[result.camera].show_result(result)
+        if self._popup is not None:
+            self._popup.destroy()
+            self._popup = None
+        if not all(result.ok for result in results):
+            from .camera_view import CameraPopup
+
+            self._popup = CameraPopup(self, results)
+
     def _show_lot(self, progress) -> None:
         self._lot_values["Lot no."].configure(text=progress.lot_number)
         self._lot_values["Total OK today"].configure(text=progress.total_today)
@@ -365,13 +413,19 @@ class TestScreen(Screen):
             case events.Prompt(title, text):
                 messagebox.showinfo(title, text, parent=self)
                 self._engine.acknowledge()
-            case events.Judged(results, ok):
+            case events.CamerasChecking(is_next):
+                self._cameras_are_ahead = is_next
+                for view in self._views.values():
+                    view.show_checking()
+            case events.CamerasJudged(results):
+                self._show_camera_results(results)
+            case events.Judged(results, ok, cameras):
                 if self._alert_is_about_scan:  # it was about the previous cable
                     self._alert_bar.grid_remove()
                 self._show_specs(results)
                 self._next.state(["disabled"])
                 if not self._engine.expects_ng_cable:
-                    self._say("PASS" if ok else "NG", theme.GOOD if ok else theme.BAD)
+                    self._show_verdict(ok, cameras)
             case events.CableSaved(ok, readings, trace_code):
                 self._load_chart.add(readings)
                 self._length_chart.add(readings)
@@ -400,6 +454,10 @@ class TestScreen(Screen):
                 self._show_lot(progress)
             case events.ReadyForCable():
                 self._show_specs(None)
+                if not self._cameras_are_ahead:
+                    for view in self._views.values():
+                        view.show_waiting()
+                self._cameras_are_ahead = False
                 if self._engine.expects_ng_cable:
                     self._say("Please validate the NG cable")
                 else:

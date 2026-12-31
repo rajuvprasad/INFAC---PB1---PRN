@@ -10,7 +10,7 @@ from .data.lots import Lots
 from .data.models import Models
 from .data.tests import TestRecords
 from .db import Database
-from .engine import SessionSetup, TestEngine, Timings
+from .engine import Cameras, SessionSetup, TestEngine, Timings
 from .hardware.rig import Rig
 from .lots import LotTracker
 from .printing import Printer
@@ -22,6 +22,7 @@ from .station_files import (
     StationFiles,
     parse_address,
 )
+from .vision import config as vision_config
 
 
 class SessionError(Exception):
@@ -53,6 +54,7 @@ def build_engine(
     if lot_settings is None:
         raise SessionError(f"Part {part} has no lot label settings. Set them in Lot Labels.")
 
+    cameras = _cameras(part)
     try:
         addresses = files.input_sensors()
         used = [sensor for sensor in model.sensors if sensor.is_used]
@@ -73,6 +75,8 @@ def build_engine(
             logbook_start=files.template(LOGBOOK_START_TEMPLATE),
             logbook_end=files.template(LOGBOOK_END_TEMPLATE),
             cable_template=files.template(model.label_template) if has_label else None,
+            push_button=files.push_button() if cameras else None,
+            vision_result_coils=files.vision_result_coils() if cameras else None,
         )
         lot_template = files.template(lot_settings.template)
     except StationFileError as error:
@@ -97,7 +101,29 @@ def build_engine(
         lots=lots,
         printer=printer,
         emit=emit,
+        cameras=cameras,
         clock=clock,
         timings=timings,
     )
     return engine, setup
+
+
+def _cameras(part_number: str) -> Cameras | None:
+    """The cameras that are switched on in Vision Settings, or None."""
+    sources = vision_config.cameras_on()
+    if not sources:
+        return None
+    missing = [source[-1] for source in sources if vision_config.load_camera_config(source)[0] < 0]
+    if missing:
+        raise SessionError(
+            f"Camera {' and '.join(missing)} is switched on but no device is chosen for it."
+            " Choose one in Vision Settings, or switch the camera off there."
+        )
+    try:
+        from .vision.inspection import Inspector
+    except ImportError as error:
+        raise SessionError(
+            f"The camera checks cannot run ({error}). Install the packages in requirements.txt,"
+            " or switch the cameras off in Vision Settings."
+        ) from error
+    return Inspector(part_number, sources)

@@ -47,6 +47,14 @@ class StatusAddresses:
     camera_on: int
 
 
+@dataclass(frozen=True)
+class PushButton:
+    """The button on the machine that starts the PLC's test."""
+
+    address: int
+    is_coil: bool
+
+
 class StationFiles:
     def __init__(self, folder: Path | None = None):
         self.folder = Path(folder or PROJECT_DIR / "station_files")
@@ -93,6 +101,22 @@ class StationFiles:
 
     def no_scan_alert_coil(self) -> int:
         return self._coil("AlertOnNoLabelScan.txt")
+
+    # ----- optional: only for stations with cameras -----
+
+    def push_button(self) -> PushButton | None:
+        """With it, the cameras take their pictures the moment a test is started."""
+        text = self._read("PushButtonPLCAddress.txt")
+        return PushButton(parse_address(text), text[0].upper() == "M") if text else None
+
+    def vision_result_coils(self) -> tuple[int, int] | None:
+        """The coils that tell the PLC the cameras' verdict: OK, NG."""
+        addresses = [parse_address(a) for a in self._list("VisionResultPLCAddress.txt")]
+        if not addresses:
+            return None
+        if len(addresses) != 2 or addresses[0] == addresses[1]:
+            raise StationFileError("VisionResultPLCAddress.txt needs two different addresses: OK,NG")
+        return addresses[0], addresses[1]
 
     def employee_codes(self) -> list[str]:
         return self._required_list("EmployeeCodes.txt")

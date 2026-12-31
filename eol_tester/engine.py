@@ -9,17 +9,27 @@ from __future__ import annotations
 import math
 import threading
 import time
+import traceback
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any, Callable, Protocol
 
 from . import db, labels
 from .data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK, SavedCable, TestRecords
-from .domain import LENGTH_DEVICES, LOAD_DEVICES, LotLabel, Model, SpecResult, evaluate
+from .domain import (
+    LENGTH_DEVICES,
+    LOAD_DEVICES,
+    CameraResult,
+    CheckReading,
+    LotLabel,
+    Model,
+    SpecResult,
+    evaluate,
+)
 from .hardware.rig import Rig, RigCallbacks, RigError
 from .lots import LotProgress, LotTracker
 from .printing import Printer, PrintError
-from .station_files import StatusAddresses
+from .station_files import PushButton, StatusAddresses
 
 # ----- events -----
 
@@ -62,9 +72,24 @@ class RigFault:
 
 
 @dataclass(frozen=True)
+class CamerasChecking:
+    """The cameras have begun to look at a cable."""
+
+    is_next: bool = False  # the cable before it is still being finished
+
+
+@dataclass(frozen=True)
+class CamerasJudged:
+    results: list[CameraResult]
+
+
+@dataclass(frozen=True)
 class Judged:
+    """The final result: every value within its limits, and passed by the cameras."""
+
     results: list[SpecResult]
     ok: bool
+    cameras: tuple[CameraResult, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -114,6 +139,10 @@ class Timings:
     scan_start: float = 6.0  # wait for the scanner's first character
     scan_finish: float = 3.0  # and then for the rest of the scan
     alert_pulse: float = 5.0
+    button_poll: float = 0.05
+    button_retry: float = 1.0  # after the push button could not be read
+    press_again: float = 3.0  # a second press sooner than this is the same start
+    camera_limit: float = 30.0  # a camera check that takes longer has failed
 
 
 @dataclass(frozen=True)
@@ -133,6 +162,28 @@ class SessionSetup:
     logbook_start: bytes
     logbook_end: bytes
     cable_template: bytes | None  # None for parts without a barcode label
+    # Only for stations with cameras:
+    push_button: PushButton | None = None
+    vision_result_coils: tuple[int, int] | None = None  # OK, NG
+
+
+class Cameras(Protocol):
+    """The cameras that check a part; see vision/inspection.py."""
+
+    @property
+    def checks(self) -> dict[str, list[str]]: ...
+
+    def open(self) -> None: ...
+
+    def close(self) -> None: ...
+
+    def take(self) -> Any: ...
+
+    def judge(self, pictures: Any) -> list[CameraResult]: ...
+
+    def stored_picture(self, result: CameraResult) -> bytes | None: ...
+
+    def stream(self, source: str) -> Any: ...
 
 
 class _Readings:
@@ -177,6 +228,32 @@ class _PlcCycle:
     finished: threading.Event = field(default_factory=threading.Event)
 
 
+class _CameraCheck:
+    """The cameras' look at one cable: first the pictures, then the verdicts."""
+
+    def __init__(self, at_start: bool, early: bool):
+        self.at_start = at_start  # the pictures were taken when the machine was started
+        self.early = early  # begun while the previous cable was still being finished
+        self.begun = time.monotonic()
+        self.results: list[CameraResult] | None = None
+        self.done = threading.Event()
+
+    @property
+    def passed(self) -> bool:
+        return self.results is not None and all(result.ok for result in self.results)
+
+    @property
+    def judged_something(self) -> bool:
+        return any(result.verdict for result in self.results or [])
+
+    @property
+    def no_cable(self) -> bool:
+        return any(result.no_cable for result in self.results or [])
+
+    def verdict(self, camera: str) -> str:
+        return next((r.verdict for r in self.results or [] if r.camera == camera), "")
+
+
 # ----- engine -----
 
 
@@ -192,6 +269,7 @@ class TestEngine:
         lots: LotTracker,
         printer: Printer,
         emit: Callable[[Any], None],
+        cameras: Cameras | None = None,
         clock: Callable[[], datetime] = datetime.now,
         timings: Timings = Timings(),
     ):
@@ -201,6 +279,7 @@ class TestEngine:
         self._lots = lots
         self._printer = printer
         self._emit = emit
+        self.cameras = cameras
         self._clock = clock
         self._timings = timings
 
@@ -208,6 +287,14 @@ class TestEngine:
         self._load_devices = [d for d in LOAD_DEVICES if d == "L1" or d in used]
         self._readings = _Readings(self._load_devices)
         self._plc = _PlcCycle()
+
+        self._camera_lock = threading.Lock()
+        self._camera_check: _CameraCheck | None = None  # of the cable in the machine
+        self._finishing: _CameraCheck | None = None  # of the cable being saved and labelled
+        self._at_home = False
+        self._signal_lock = threading.Lock()
+        self._signal: tuple[bool | None, bool | None] = (None, None)  # the vision result coils
+        self._picture_threads: list[threading.Thread] = []
 
         self._stop = threading.Event()
         self._acknowledged = threading.Event()
@@ -244,15 +331,22 @@ class TestEngine:
             self._rig.write_coil(self._setup.program_coil, True)
             self._rig.write_coil(self._setup.machine_on_coil, True)
             self._lots.start(self._clock().date())
+            if self.cameras:
+                self.cameras.open()
         except Exception:
             self._rig.close()
+            if self.cameras:
+                self.cameras.close()
             raise
+        self._signal_vision()
         self._emit(LotChanged(self._lots.progress))
         self._emit(Message("Please validate the NG cable"))
         self._threads = [
             threading.Thread(target=self._watch_plc, name="engine-plc", daemon=True),
             threading.Thread(target=self._run, name="engine-cycle", daemon=True),
         ]
+        if self._watches_button:
+            self._threads.append(threading.Thread(target=self._watch_button, name="engine-button", daemon=True))
         for thread in self._threads:
             thread.start()
 
@@ -272,7 +366,7 @@ class TestEngine:
         """Stop testing. A cable that is already saved is still finished properly."""
         self._stop.set()
         for thread in self._threads:
-            thread.join(timeout=10)
+            thread.join(timeout=10 + (self._timings.camera_limit if self.cameras else 0))
 
     def print_ending_label(self) -> None:
         """Print the log book entry that ends the session. Raises PrintError."""
@@ -287,11 +381,18 @@ class TestEngine:
             problems.append(f"The last lot could not be recorded: {error}")
         for address in list(self._pulses):
             self._end_pulse(address)
+        with self._camera_lock:
+            self._camera_check = self._finishing = None
+        self._signal_vision()
         try:
             self._rig.write_coil(self._setup.program_coil, False)
         except RigError as error:
             problems.append(f"The PLC program could not be switched off: {error}")
         self._rig.close()
+        if self.cameras:
+            self.cameras.close()
+        for thread in self._picture_threads:  # the pictures of the last cables
+            thread.join(timeout=10)
         return problems
 
     def report_unprinted_lot(self, lot: LotLabel, error: PrintError) -> None:
@@ -314,6 +415,8 @@ class TestEngine:
             cycle = self._plc
             # After the PLC's verdict its state is held until the cable is finished.
             if cycle.finished.is_set():
+                if self._watches_button:
+                    self._at_home = self._read_home()
                 continue
             try:
                 coils = dict(zip(names, self._rig.read_coils(addresses)))
@@ -326,7 +429,8 @@ class TestEngine:
             if not has_result and not cycle.started:
                 # Until now the PLC may still have shown the previous cable.
                 cycle.started, cycle.camera = True, ""
-            camera = _camera_state(coils)
+            self._at_home = coils["home"]
+            camera = "ON" if self._signal_hides_camera else _camera_state(coils)
             if camera in ("PASS", "NG", "OFF"):
                 cycle.camera = camera
             self._emit(MachineStatus(coils, camera, inputs))
@@ -360,6 +464,164 @@ class TestEngine:
         except RigError as error:
             self._emit(Alert("PLC alert failed", str(error)))
 
+    # ----- cameras -----
+
+    @property
+    def _watches_button(self) -> bool:
+        return self.cameras is not None and self._setup.push_button is not None
+
+    def _read_home(self) -> bool:
+        try:
+            return self._rig.read_coils([self._setup.status.home])[0]
+        except RigError:
+            return False
+
+    def _watch_button(self) -> None:
+        """Notice each press of the machine's push button, however short."""
+        button = self._setup.push_button
+        read = self._rig.read_coils if button.is_coil else self._rig.read_inputs
+        was_on = True  # held down from before is not a press
+        while not self._stop.wait(self._timings.button_poll):
+            try:
+                is_on = read([button.address])[0]
+            except RigError as error:
+                self._set_fault("button", str(error))
+                was_on = True
+                self._stop.wait(self._timings.button_retry)
+                continue
+            self._set_fault("button", "")
+            if is_on and not was_on:
+                self._button_pressed()
+            was_on = is_on
+
+    def _button_pressed(self) -> None:
+        """Take the pictures now, while the PLC starts to test the cable."""
+        if self.expects_ng_cable:  # the cameras do not check a known-bad cable
+            return
+        with self._camera_lock:
+            earlier = self._camera_check
+            if earlier:
+                # The machine may not have started for an early press, and then it is not
+                # certain which cable was in it: the next press takes new pictures.
+                was_early = earlier.early and self._finishing is None
+                long_ago = time.monotonic() - earlier.begun >= self._timings.press_again
+                if not (self._at_home and (was_early or long_ago)):
+                    return  # the test it started is still running
+        self._begin_camera_check(at_start=True)
+
+    def _begin_camera_check(self, at_start: bool) -> _CameraCheck:
+        with self._camera_lock:
+            check = self._camera_check = _CameraCheck(at_start, early=self._finishing is not None)
+        self._emit(CamerasChecking(is_next=check.early))
+        threading.Thread(target=self._look, args=(check,), name="engine-cameras", daemon=True).start()
+        self._signal_vision()  # after the pictures are under way, so it does not delay them
+        return check
+
+    def _look(self, check: _CameraCheck) -> None:
+        try:
+            results = self.cameras.judge(self.cameras.take())
+        except Exception as error:
+            traceback.print_exc()
+            results = self._camera_errors(str(error) or type(error).__name__)
+        self._settle(check, results)
+
+    def _camera_errors(self, problem: str) -> list[CameraResult]:
+        return [
+            CameraResult(source.upper(), "ERROR", tuple(CheckReading(n, "ERROR", problem) for n in names))
+            for source, names in self.cameras.checks.items()
+            if names
+        ]
+
+    def _settle(self, check: _CameraCheck, results: list[CameraResult]) -> None:
+        with self._camera_lock:
+            if check.results is not None:  # it was given up on
+                return
+            check.results = results
+            is_current = check is self._camera_check or check is self._finishing
+        if is_current:  # and not replaced by a later start
+            self._emit(CamerasJudged(results))
+        check.done.set()
+        self._signal_vision()
+
+    def _wait_for_cameras(self) -> _CameraCheck:
+        """The verdicts on the cable that was just measured."""
+        if self._camera_check is None:
+            self._emit(Message("Leave the cable in place - the cameras are checking it"))
+            self._begin_camera_check(at_start=False)
+        elif not self._camera_check.done.is_set():
+            self._emit(Message("The cameras are still checking the cable"))
+        with self._camera_lock:
+            # From here on, a press of the button is about the next cable.
+            check = self._finishing = self._camera_check
+            self._camera_check = None
+        if not check.done.wait(self._timings.camera_limit):
+            self._settle(check, self._camera_errors("no verdict in time"))
+            check.done.wait()
+        return check
+
+    def _forget_cameras(self) -> None:
+        """The cable is finished: withdraw its verdict from the PLC."""
+        with self._camera_lock:
+            self._finishing = None
+        self._signal_vision(restart=True)
+
+    def _signal_vision(self, restart: bool = False) -> None:
+        """Tell the PLC the cameras' verdict: one coil for OK, one for NG. Both are off while
+        there is none. `restart` switches them off first, so that equal verdicts on two
+        cables are still two signals."""
+        if self.cameras is None or self._setup.vision_result_coils is None:
+            return
+        with self._signal_lock:
+            check = self._finishing or self._camera_check
+            has_verdict = check is not None and check.done.is_set() and check.judged_something
+            if restart:
+                self._write_signal(False, False)
+            self._write_signal(has_verdict and check.passed, has_verdict and not check.passed)
+
+    def _write_signal(self, *wanted: bool) -> None:
+        try:
+            for state in (False, True):  # off before on: never both at once
+                for index, on in enumerate(wanted):
+                    if on is state and self._signal[index] != on:
+                        self._rig.write_coil(self._setup.vision_result_coils[index], on)
+                        self._signal = (on, self._signal[1]) if index == 0 else (self._signal[0], on)
+        except RigError as error:
+            self._emit(Alert("Camera verdict not sent to the PLC", str(error)))
+
+    @property
+    def _signal_hides_camera(self) -> bool:
+        """Some machines take our verdict on the coils that show the PLC's own camera. While
+        it is on, those coils say nothing new."""
+        status = self._setup.status
+        own = self._setup.vision_result_coils or ()
+        return any(self._signal) and bool({status.camera_ok, status.camera_ng}.intersection(own))
+
+    def _store_pictures(self, record_id: int, check: _CameraCheck | None) -> None:
+        """Beside the test: a cable is never lost or held up for want of its pictures."""
+
+        def store() -> None:
+            for result in check.results:
+                try:
+                    picture = self.cameras.stored_picture(result)
+                    if picture:
+                        self._records.save_picture(record_id, result.camera, picture)
+                except Exception as error:
+                    self._emit(
+                        Alert(
+                            "Camera picture not stored",
+                            f"The result is saved, but not the picture of {result.camera} ({error})."
+                            " If the application was updated, run: python db.py",
+                        )
+                    )
+                    return
+
+        if check is None:
+            return
+        self._picture_threads = [t for t in self._picture_threads if t.is_alive()]
+        thread = threading.Thread(target=store, name="engine-pictures", daemon=True)
+        self._picture_threads.append(thread)
+        thread.start()
+
     # ----- the cycle -----
 
     def _run(self) -> None:
@@ -378,16 +640,28 @@ class TestEngine:
         readings = self._readings.snapshot()
         results = evaluate(self._setup.model.specs, readings)
         ok = all(result.ok for result in results)
-        self._emit(Judged(results, ok))
+        check = None
+        if self.cameras and self.production_started and not ending:
+            check = self._wait_for_cameras()
+            ok = ok and check.passed
+        self._emit(Judged(results, ok, tuple(check.results) if check else ()))
 
-        if ending:
+        if check and check.no_cable and check.at_start:
+            self._emit(
+                Alert(
+                    "No cable",
+                    "The cameras found no cable in the fixture when the test was started, so nothing"
+                    " was saved. Put the cable in and test it again.",
+                )
+            )
+        elif ending:
             self._check_ending_cable(ok)
         elif not self.production_started:
             self._check_ng_cable(ok, when)
         elif ok:
-            self._accept(readings, when)
+            self._accept(readings, when, check)
         else:
-            self._reject(readings, when)
+            self._reject(readings, when, check)
 
         if not ok or ending or not self.production_started:
             self._stop.wait(self._timings.ng_hold)
@@ -398,6 +672,7 @@ class TestEngine:
 
     def _prepare_next(self) -> None:
         self._readings.reset()
+        self._forget_cameras()
         self._plc = _PlcCycle()
         if self._stop.is_set():
             return
@@ -434,20 +709,21 @@ class TestEngine:
         else:
             self._emit(Message("NG validation successful"))
 
-    def _reject(self, readings: dict[str, float], when: datetime) -> None:
+    def _reject(self, readings: dict[str, float], when: datetime, check: _CameraCheck | None) -> None:
         try:
-            self._records.save_ng(**self._record(readings, when))
+            record_id = self._records.save_ng(**self._record(readings, when, check))
         except db.Error as error:
             self._emit(Alert("Result not saved", f"The NG result could not be saved: {error}"))
             return
         self._emit(CableSaved(False, readings))
+        self._store_pictures(record_id, check)
 
-    def _accept(self, readings: dict[str, float], when: datetime) -> None:
+    def _accept(self, readings: dict[str, float], when: datetime, check: _CameraCheck | None) -> None:
         try:
             if when.date() != self._lots.work_date:  # past midnight: the lot belongs to yesterday
                 self._lots.close_partial()
                 self._lots.start(when.date())
-            saved = self._records.save_ok(**self._record(readings, when))
+            saved = self._records.save_ok(**self._record(readings, when, check))
         except db.Error as error:
             self._emit(
                 Alert(
@@ -457,6 +733,7 @@ class TestEngine:
             )
             return
         self._emit(CableSaved(True, readings, saved.trace_code))
+        self._store_pictures(saved.record_id, check)
 
         if self._setup.cable_template is not None:
             self._label_and_scan(saved, readings, when)
@@ -466,14 +743,18 @@ class TestEngine:
             self._emit(Alert("Lot not saved", f"The lot could not be recorded yet: {error}"))
         self._emit(LotChanged(self._lots.progress))
 
-    def _record(self, readings: dict[str, float], when: datetime) -> dict[str, Any]:
+    def _record(
+        self, readings: dict[str, float], when: datetime, check: _CameraCheck | None
+    ) -> dict[str, Any]:
         # The lengths can arrive just before the PLC is read again: give its verdict a moment.
         self._wait_for(self._plc.finished, 2 * self._timings.plc_poll)
         return {
             "machine_id": self._setup.machine_id,
             "part_number": self._setup.model.part_number,
             "readings": readings,
-            "camera": self._plc.camera,
+            # A camera of the PLC counts only where the application's own camera 1 checks nothing.
+            "camera": (check.verdict("CAM1") if check else "") or self._plc.camera,
+            "camera_2": check.verdict("CAM2") if check else "",
             "employee_code": self._setup.employee_code,
             "when": when,
         }

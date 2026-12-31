@@ -13,6 +13,9 @@ simulated_prints/
 .DS_Store
 .vs/
 
+# Station-specific: the cameras' settings, taught parts and pictures
+vision_data/
+
 # Created by the demo
 demo/config.ini
 demo/cable.png

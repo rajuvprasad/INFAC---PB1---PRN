@@ -291,6 +291,21 @@ def photo(master: tk.Misc, image: Image.Image) -> tk.PhotoImage:
     return tk.PhotoImage(master=master, data=data.getvalue())
 
 
+def frame_photo(master: tk.Misc | None, picture: Any) -> tk.PhotoImage:
+    """Hand a picture to Tk as it is, several times faster than photo(): for live views.
+
+    `picture` is a Pillow image, or a camera frame (an array of blue, green and red).
+    """
+    if not isinstance(picture, Image.Image):
+        if picture.ndim == 2:
+            picture = Image.fromarray(picture)
+        else:
+            picture = Image.fromarray(picture[..., ::-1])
+    picture = picture.convert("RGB")
+    header = b"P6 %d %d 255\n" % picture.size
+    return tk.PhotoImage(master=master, data=header + picture.tobytes(), format="ppm")
+
+
 def labelled(parent: tk.Misc, text: str, row: int, column: int = 0) -> None:
     """A right-aligned caption for the widget in the next grid column."""
     ttk.Label(parent, text=text, style="Muted.TLabel").grid(
