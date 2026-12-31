@@ -25,7 +25,7 @@ LIMITS = ("master_min", "master_max", "normal_min", "normal_max")
 
 
 class ModelSettingsScreen(Screen):
-    title = "MODEL SETTINGS"
+    title = "Model settings"
 
     def __init__(self, app: App):
         super().__init__(app)

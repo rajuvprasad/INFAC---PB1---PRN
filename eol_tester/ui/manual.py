@@ -16,7 +16,7 @@ _INLINE = re.compile(r"\*\*((?:\\.|[^*\\])+)\*\*|\*((?:\\.|[^*\\])+)\*|\\(.)")
 
 
 class ManualScreen(Screen):
-    title = "USER MANUAL"
+    title = "User manual"
 
     def __init__(self, app: App):
         super().__init__(app)

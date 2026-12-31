@@ -10,7 +10,7 @@ from .widgets import Column, Table, confirm, labelled, set_enabled
 
 
 class AdminScreen(Screen):
-    title = "ADMIN"
+    title = "Admin"
 
     def __init__(self, app: App):
         super().__init__(app)

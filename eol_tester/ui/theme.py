@@ -60,6 +60,7 @@ def setup(root: tk.Tk) -> None:
     style.configure("Heading.TLabel", font="EolLarge")
     style.configure("Header.TFrame", background=SURFACE)
     style.configure("Header.TLabel", background=SURFACE, font="EolTitle")
+    style.configure("Caption.TLabel", background=SURFACE, foreground=MUTED)
     style.configure("Machine.TLabel", background=SURFACE, foreground=BRAND, font="EolTitle")
     style.configure("Footer.TLabel", foreground=MUTED, font="EolSmall")
 

@@ -59,15 +59,21 @@ class App(tk.Tk):
         self._fills_screen = False
         self.bind("<F11>", lambda _: self._switch_borders())
 
-        header = ttk.Frame(self, style="Header.TFrame", padding=(14, 6))
+        header = ttk.Frame(self, style="Header.TFrame", padding=(16, 7))
         header.pack(fill="x")
-        header.columnconfigure(1, weight=1)
         self._logo = load_image(self, "logo.png", 120, 44)
-        ttk.Label(header, image=self._logo, style="Header.TLabel").grid(row=0, column=0)
-        self._title = ttk.Label(header, style="Header.TLabel", anchor="center")
-        self._title.grid(row=0, column=1, sticky="ew")
+        ttk.Label(header, image=self._logo, style="Header.TLabel").pack(side="left")
+        tk.Frame(header, background=theme.LINE, width=1, height=30).pack(side="left", padx=18)
+        self._title = ttk.Label(header, style="Header.TLabel")
+        self._title.pack(side="left")
         self._machine = ttk.Label(header, style="Machine.TLabel")
-        self._machine.grid(row=0, column=2)
+        self._machine.pack(side="right")
+        self._machine_caption = ttk.Label(header, text="Machine", style="Caption.TLabel")
+        self._machine_caption.pack(side="right", padx=(0, 8))
+        if context.simulated:
+            tk.Label(
+                header, text="SIMULATION", background=theme.WARNING, foreground="#ffffff", font="EolHead", padx=10, pady=3
+            ).pack(side="right", padx=(0, 22))
         tk.Frame(self, background=theme.BRAND, height=3).pack(fill="x")
 
         ttk.Label(self, text=FOOTER, style="Footer.TLabel", anchor="center", padding=5).pack(
@@ -97,9 +103,8 @@ class App(tk.Tk):
                 return
             self._screen.destroy()
             self._screen = None
-        suffix = "   ·   SIMULATION" if self.context.simulated else ""
-        self._title.configure(text=(screen_class.title or "EOL (END OF LINE) TESTER") + suffix)
-        self._machine.configure(text=self.context.config.machine_id)
+        self._title.configure(text=screen_class.title or "End of line tester")
+        self._machine.configure(text=self.context.config.machine_id or "not set")
         full_screen = self._fills_screen and not screen_class.has_borders
         if bool(self.attributes("-fullscreen")) != full_screen:
             self.attributes("-fullscreen", full_screen)

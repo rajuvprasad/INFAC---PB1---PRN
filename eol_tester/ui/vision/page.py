@@ -68,7 +68,7 @@ _last_tab = {"tab": _TABS[0][0]}
 
 
 class VisionSettingsScreen(Screen):
-    title = "VISION SETTINGS"
+    title = "Vision settings"
 
     def __init__(self, app: App):
         super().__init__(app)

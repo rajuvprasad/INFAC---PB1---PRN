@@ -44,7 +44,7 @@ CAMERA_COLOURS = {
 
 class TestScreen(Screen):
     __test__ = False
-    title = "EOL (END OF LINE) TESTER"
+    title = "Test"
 
     def __init__(self, app: App):
         super().__init__(app)

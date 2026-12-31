@@ -24,7 +24,7 @@ def _in_words(setting: PortConfig) -> str:
 
 
 class PortSettingsScreen(Screen):
-    title = "PORT SETTINGS"
+    title = "Port settings"
 
     def __init__(self, app: App):
         super().__init__(app)

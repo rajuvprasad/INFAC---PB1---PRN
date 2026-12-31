@@ -12,7 +12,7 @@ from .widgets import Column, DateField, Table, confirm, labelled, set_enabled
 
 
 class LotLabelsScreen(Screen):
-    title = "LOT LABELS"
+    title = "Lot labels"
 
     def __init__(self, app: App):
         super().__init__(app)

@@ -18,7 +18,7 @@ WIDE = {"TD_TRACEABILITY_CODE": 160, "TD_DATETIME": 165, "TD_PART_NUMBER": 120}
 
 
 class WorkDataScreen(Screen):
-    title = "WORK DATA"
+    title = "Work data"
 
     def __init__(self, app: App):
         super().__init__(app)
