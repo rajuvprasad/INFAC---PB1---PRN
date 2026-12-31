@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import queue
-from tkinter import messagebox, scrolledtext, ttk
+import tkinter as tk
+from tkinter import messagebox, ttk
 
 from serial.tools import list_ports
 
@@ -13,8 +14,8 @@ from ..hardware.rig import RigError
 from ..hardware.serial_line import SerialLine
 from ..station_files import StationFileError
 from . import theme
-from .app import App, Screen, add_back_button
-from .widgets import confirm, labelled, set_enabled
+from .app import App, PageBar, Screen
+from .widgets import AutoScrollbar, Card, confirm, labelled, set_enabled
 
 PLC, LVDT = "PLC", "LVDT"
 
@@ -25,6 +26,7 @@ def _in_words(setting: PortConfig) -> str:
 
 class PortSettingsScreen(Screen):
     title = "Port settings"
+    about = "Choose where the machine and the printers are connected, and try it out."
 
     def __init__(self, app: App):
         super().__init__(app)
@@ -32,9 +34,8 @@ class PortSettingsScreen(Screen):
         self._plc: Plc | None = None
         self._incoming: queue.Queue[str] = queue.Queue()
 
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
+        bar = PageBar(self)
+        ttk.Button(bar, text="Save settings", style="Primary.TButton", command=self._save).pack(side="right")
         body = ttk.Frame(self)
         body.pack(fill="both", expand=True)
         body.columnconfigure(1, weight=1)
@@ -67,10 +68,13 @@ class PortSettingsScreen(Screen):
         }
         available = [port.device for port in sorted(list_ports.comports())]
 
-        box = ttk.LabelFrame(parent, text="CONNECTIONS", padding=14)
-        box.grid(row=0, column=0, sticky="n", padx=(0, 12))
+        left = ttk.Frame(parent)
+        left.grid(row=0, column=0, sticky="n", padx=(0, 12))
+        card = Card(left, "Machine", "Leave the port of a device empty if it is not there.")
+        card.pack(fill="x", pady=(0, 12))
+        box = card.body
         for column, heading in enumerate(("Port", "Baud rate"), start=1):
-            ttk.Label(box, text=heading, style="Bold.TLabel").grid(row=0, column=column)
+            ttk.Label(box, text=heading, style="Card.Bold.TLabel").grid(row=0, column=column, sticky="w", padx=6)
         self._fields: dict[str, tuple[ttk.Combobox, ttk.Combobox]] = {}
         for row, (name, setting) in enumerate(self._devices.items(), start=1):
             labelled(box, captions[name], row)
@@ -86,17 +90,19 @@ class PortSettingsScreen(Screen):
         self._station_id = ttk.Entry(box, width=8)
         self._station_id.insert(0, config.plc_station_id)
         self._station_id.grid(row=7, column=1, sticky="w", padx=4)
-        labelled(box, "Cable label printer", 8)
+
+        card = Card(left, "Printers", "Their names in Windows.")
+        card.pack(fill="x")
+        box = card.body
+        box.columnconfigure(1, weight=1)
+        labelled(box, "Cable label printer", 0)
         self._label_printer = ttk.Entry(box, width=28)
         self._label_printer.insert(0, config.label_printer)
-        self._label_printer.grid(row=8, column=1, sticky="w", padx=4)
-        labelled(box, "Lot label printer", 9)
+        self._label_printer.grid(row=0, column=1, sticky="ew", padx=4)
+        labelled(box, "Lot label printer", 1)
         self._lot_printer = ttk.Entry(box, width=28)
         self._lot_printer.insert(0, config.lot_printer)
-        self._lot_printer.grid(row=9, column=1, sticky="w", padx=4)
-        ttk.Button(box, text="Save", style="Primary.TButton", command=self._save).grid(
-            row=10, column=1, columnspan=2, sticky="e", pady=(14, 0)
-        )
+        self._lot_printer.grid(row=1, column=1, sticky="ew", padx=4)
 
     def _entered(self, name: str) -> PortConfig:
         port, baud = self._fields[name]
@@ -150,10 +156,13 @@ class PortSettingsScreen(Screen):
     # ----- live test -----
 
     def _build_live_test(self, parent: ttk.Frame) -> None:
-        box = ttk.LabelFrame(parent, text="LIVE TEST", padding=14)
-        box.grid(row=0, column=1, sticky="nsew")
-        buttons = ttk.Frame(box)
-        buttons.pack(fill="x", pady=(0, 8))
+        card = Card(parent, "Live test")
+        card.grid(row=0, column=1, sticky="nsew")
+        box = card.body
+        box.columnconfigure(0, weight=1)
+        box.rowconfigure(2, weight=1)
+        buttons = ttk.Frame(box, style="Body.TFrame")
+        buttons.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self._toggle = ttk.Button(buttons, text="Connect", command=self._toggle_test)
         self._toggle.pack(side="left", padx=(0, 12))
         self._test_buttons = {PLC: ttk.Button(buttons, text="Read PLC", command=self._read_plc)}
@@ -167,13 +176,22 @@ class PortSettingsScreen(Screen):
         ttk.Label(
             box,
             text="Uses the settings on the left, saved or not. Length values appear as they arrive.",
-            style="Muted.TLabel",
-        ).pack(anchor="w", pady=(0, 6))
-        self._log = scrolledtext.ScrolledText(
-            box, height=10, state="disabled", font="TkFixedFont",
-            background=theme.SURFACE, foreground=theme.INK, relief="solid", borderwidth=1, highlightthickness=0,
+            style="Card.Muted.TLabel",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        self._log = tk.Text(
+            box, width=40, height=10, state="disabled", font="TkFixedFont", padx=12, pady=10,
+            background=theme.STRIPE, foreground=theme.INK, relief="flat", borderwidth=0,
+            highlightthickness=1, highlightbackground=theme.LINE, highlightcolor=theme.LINE,
         )  # fmt: skip
-        self._log.pack(fill="both", expand=True)
+        self._log.grid(row=2, column=0, sticky="nsew")
+        scrollbar = AutoScrollbar(box, orient="vertical", command=self._log.yview)
+        scrollbar.grid(row=2, column=1, sticky="ns")
+        self._log.configure(yscrollcommand=scrollbar.set)
+        self._hint = ttk.Label(
+            self._log, text="Click Connect.\nWhat the devices send appears here.", justify="center",
+            background=theme.STRIPE, foreground=theme.MUTED,
+        )  # fmt: skip
+        self._hint.place(relx=0.5, rely=0.5, anchor="center")
 
     def _toggle_test(self) -> None:
         if self._lines or self._plc:
@@ -235,6 +253,7 @@ class PortSettingsScreen(Screen):
         while not self._incoming.empty():
             lines.append(self._incoming.get())
         if lines:
+            self._hint.place_forget()
             self._log.configure(state="normal")
             self._log.insert("end", "\n".join(lines) + "\n")
             self._log.configure(state="disabled")
