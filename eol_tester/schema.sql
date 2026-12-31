@@ -116,6 +116,18 @@ CREATE TABLE IF NOT EXISTS TBL_PRODUCTION_LOT_LABELS (
     UNIQUE KEY UX_LOT (PART_NUMBER, WORK_DATE, LOT_LABEL_NUMBER)
 );
 
+-- The login history: who logged in, and what they did.
+CREATE TABLE IF NOT EXISTS TBL_OPERATOR_LOG (
+    ID               INT AUTO_INCREMENT PRIMARY KEY,
+    OL_DATETIME      DATETIME     NOT NULL,
+    OL_MACHINE_ID    VARCHAR(50)  NULL,
+    OL_EMPLOYEE_CODE VARCHAR(50)  NULL,
+    OL_ACTION        VARCHAR(50)  NOT NULL,
+    OL_DESCRIPTION   VARCHAR(500) NULL,
+    OL_PART_NUMBER   VARCHAR(100) NULL,
+    KEY idx_operator_log_datetime (OL_DATETIME)
+);
+
 -- The cameras' pictures of each cable. They are deleted together with its record.
 CREATE TABLE IF NOT EXISTS TBL_TEST_IMAGES (
     TI_RESULT_ID    INT         NOT NULL,

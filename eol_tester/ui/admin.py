@@ -19,13 +19,17 @@ class AdminScreen(Screen):
         self._people: list[Employee] = []
 
     def on_show(self) -> None:
-        if ask_login(self, self.context.employees, "to open Admin") is None:
+        self._user = ask_login(self, self.context.employees, "to open Admin")
+        if self._user is None:
             self.app.after_idle(self.app.show_home)
             return
         self._build_station()
         self._build_employees()
         self._refresh()
         self._edit(None)
+
+    def _record(self, action: str, description: str) -> None:
+        self.context.actions.add(action, description, employee=self._user)
 
     # ----- station -----
 
@@ -72,6 +76,7 @@ class AdminScreen(Screen):
             return
         self.context.config.machine_id = machine_id
         self.context.config.save()
+        self._record("MACHINE_ID_CHANGED", f"{current or 'none'} → {machine_id}")
         messagebox.showinfo("Machine ID", f"The machine ID is now {machine_id}.", parent=self)
 
     def _pick_folder(self, number: int) -> None:
@@ -87,6 +92,7 @@ class AdminScreen(Screen):
             return
         setattr(config, f"archive_folder_{number}", chosen)
         config.save()
+        self._record("ARCHIVE_FOLDER_CHANGED", f"Folder {number}: {current or 'none'} → {chosen}")
         entry = self._folders[number - 1]
         entry.state(["!readonly"])
         entry.delete(0, "end")
@@ -173,11 +179,14 @@ class AdminScreen(Screen):
             ):
                 return
             self.context.employees.update(person, password)
+            what = " with a new password" if password else ""
+            self._record("EMPLOYEE_CHANGED", f"{person.number} - {person.full_name}{what}")
         elif self.context.employees.exists(person.number):
             messagebox.showwarning("Employee", "This employee number is already in use.", parent=self)
             return
         else:
             self.context.employees.add(person, password)
+            self._record("EMPLOYEE_ADDED", f"{person.number} - {person.full_name}")
         self._refresh()
         self._edit(None)
 
@@ -194,5 +203,6 @@ class AdminScreen(Screen):
             parent=self,
         ):
             self.context.employees.deactivate(self._selected.number)
+            self._record("EMPLOYEE_DELETED", f"{self._selected.number} - {self._selected.full_name}")
             self._refresh()
             self._edit(None)

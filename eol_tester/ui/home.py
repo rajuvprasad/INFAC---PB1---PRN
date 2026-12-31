@@ -41,8 +41,7 @@ class HomeScreen(Screen):
         self._menu = tiles = ttk.Frame(self._body)
         tiles.grid(row=1, column=0, sticky="nsew")
         tiles.columnconfigure((0, 1, 2), weight=1, uniform="tile", minsize=196)
-        tiles.rowconfigure(0, minsize=104)
-        tiles.rowconfigure((1, 2, 3), weight=1, uniform="tile", minsize=136)
+        tiles.rowconfigure((0, 1, 2, 3), weight=1, uniform="tile", minsize=130)
         self._tiles: dict[str, Tile] = {}
         for position, (name, about, command, needs_setup) in enumerate(
             (
@@ -50,20 +49,21 @@ class HomeScreen(Screen):
                 ("Work data", "Search and export the results", self._open_work_data, True),
                 ("Lot labels", "Lot size, and printing a label again", self._open_lot_labels, False),
                 ("User manual", "How to work with this machine", self._open_manual, False),
+                ("Support", "Whom to call for help", self._open_support, False),
                 ("Model settings", "Parts, limits and pictures", self._open_model_settings, True),
                 ("Vision settings", "Cameras, and teaching the parts", self._open_vision_settings, True),
                 ("Port settings", "Machine and printer connections", self._open_ports, True),
                 ("Admin", "This station and its employees", self._open_admin, False),
-                ("Support", "Whom to call for help", self._open_support, False),
+                ("App settings", "Who logged in, and what they did", self._open_app_settings, False),
                 ("Exit", "Close the application", self.app.close, False),
             )
         ):
             tile = Tile(tiles, name, about, command, is_main=position == 0)
             if position == 0:
-                tile.grid(row=0, column=0, columnspan=3, sticky="nsew", padx=GAP, pady=GAP)
+                tile.grid(row=0, column=0, columnspan=2, sticky="nsew", padx=GAP, pady=GAP)
             else:
-                row, column = divmod(position - 1, 3)
-                tile.grid(row=row + 1, column=column, sticky="nsew", padx=GAP, pady=GAP)
+                row, column = divmod(position + 1, 3)
+                tile.grid(row=row, column=column, sticky="nsew", padx=GAP, pady=GAP)
             tile.set_enabled(ready or not needs_setup)
             self._tiles[name] = tile
 
@@ -197,6 +197,11 @@ class HomeScreen(Screen):
         from .admin import AdminScreen
 
         self.app.show(AdminScreen)
+
+    def _open_app_settings(self) -> None:
+        from .app_settings import AppSettingsScreen
+
+        self.app.show(AppSettingsScreen)
 
     def _open_manual(self) -> None:
         from .manual import ManualScreen

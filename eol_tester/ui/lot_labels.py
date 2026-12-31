@@ -82,6 +82,9 @@ class LotLabelsScreen(Screen):
         ):
             return
         self.context.models.save_lot_settings(part, new)
+        if old != new:
+            before = f"{old.lot_size} with {old.template} → " if old else ""
+            self.context.actions.add("LOT_SIZE_CHANGED", f"{before}{new.lot_size} with {new.template}", part=part)
         messagebox.showinfo("Lot label settings", f"Settings for {part} are saved.", parent=self)
 
     # ----- finding and reprinting -----
@@ -151,4 +154,5 @@ class LotLabelsScreen(Screen):
             messagebox.showerror("Print", f"The label did not print: {error}", parent=self)
             return
         self.context.lots.mark_printed(lot)
+        self.context.actions.add("LOT_LABEL_PRINTED", f"Lot {lot.number} of {self._day.value}", part=lot.part_number)
         self._load_lots()

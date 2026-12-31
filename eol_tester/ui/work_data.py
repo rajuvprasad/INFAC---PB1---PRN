@@ -182,7 +182,8 @@ class WorkDataScreen(Screen):
         self._archive.state(["!disabled" if count else "disabled"])
 
     def _archive_records(self) -> None:
-        if ask_login(self, self.context.employees, "to archive old records") is None:
+        user = ask_login(self, self.context.employees, "to archive old records")
+        if user is None:
             return
         days, today = int(self._days.get()), date.today()
         count = self.context.records.count_older_than(days, today)
@@ -210,6 +211,7 @@ class WorkDataScreen(Screen):
                 parent=self,
             )
             return
+        self.context.actions.add("RECORDS_ARCHIVED", f"{deleted:,} records to {path}", employee=user)
         messagebox.showinfo("Archive", f"{deleted:,} records were archived to\n{path}", parent=self)
         self._search()
         self._show_archive_summary()

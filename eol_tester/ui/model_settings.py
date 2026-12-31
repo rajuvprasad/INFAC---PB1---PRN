@@ -450,6 +450,8 @@ class ModelSettingsScreen(Screen):
             ):
                 return
             self.context.models.update(model, self._user)
+            if changes:
+                self._record("PART_CHANGED", model.part_number, ", ".join(changes))
         elif self.context.models.is_taken(model.part_number, model.alc_code):
             messagebox.showwarning(
                 "Save part", "This part number or ALC code already exists in the database.", parent=self
@@ -457,6 +459,7 @@ class ModelSettingsScreen(Screen):
             return
         else:
             self.context.models.add(model, self._user)
+            self._record("PART_ADDED", model.part_number, f"{model.model_name}, ALC {model.alc_code}")
         if self.context.models.lot_settings(model.part_number) is None:
             note = "\n\nBefore testing it, set its lot size in Lot Labels."
         else:
@@ -464,6 +467,9 @@ class ModelSettingsScreen(Screen):
         messagebox.showinfo("Save part", f"Part {model.part_number} is saved.{note}", parent=self)
         self._refresh()
         self._edit(None)
+
+    def _record(self, action: str, part: str, description: str) -> None:
+        self.context.actions.add(action, description, employee=self._user, part=part)
 
     def _delete(self) -> None:
         part = self._existing.part_number
@@ -473,5 +479,6 @@ class ModelSettingsScreen(Screen):
             parent=self,
         ):
             self.context.models.deactivate(part, self._user)
+            self._record("PART_DELETED", part, self._existing.model_name)
             self._refresh()
             self._edit(None)

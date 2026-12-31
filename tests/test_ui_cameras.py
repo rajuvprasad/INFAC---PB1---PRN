@@ -6,6 +6,7 @@ The cameras are drawn, and the dialogs are worked through their own buttons and 
 import subprocess
 import sys
 import time
+from datetime import date
 
 import pytest
 
@@ -309,6 +310,54 @@ def test_a_camera_is_only_switched_off_on_purpose(app, cameras, dialogs):  # noq
     asked = len(dialogs)
     box.invoke()
     assert vision_config.camera_on("cam1") and len(dialogs) == asked  # no question to switch it on
+    history = app.context.actions.between(date.today(), date.today())
+    assert [(row["OL_EMPLOYEE_CODE"], row["OL_ACTION"], row["OL_DESCRIPTION"]) for row in history] == [
+        ("1234", "CAMERA_ON", "Camera 1"), ("1234", "CAMERA_OFF", "Camera 1"),
+    ]  # fmt: skip
+
+
+def test_teaching_and_deleting_are_in_the_login_history(app, cameras, monkeypatch):  # noqa: F811
+    from eol_tester.ui.vision import page
+
+    good = capped_cable()
+    teach_stripes("cam1", "CBL-1001")
+    check = optical_check.for_camera("cam1")
+    check.save_scale(good, [(20, 20), (220, 20)], 20.0)
+    check.teach("CBL-1001", [good], ROI, CAP_BOX, "left", LIMITS, FOAM_BOX)
+    VisionController("cam1").build_and_save_model("CBL-1001", [good], FOAM_BOX, 0.7)
+    for name in ("open_stripe_teach", "open_object_teach", "open_optical_teach"):
+        monkeypatch.setattr(page, name, lambda *_: "CBL-2002")
+    for name in ("open_camera_dialog", "open_optical_scale", "open_threshold_dialog"):
+        monkeypatch.setattr(page, name, lambda *_, **__: True)
+    app.show(page.VisionSettingsScreen)
+    app.update()
+    dialog = Dialog(app._screen)
+
+    def click(text):
+        for button in dialog.all("TButton"):
+            if button.cget("text") == text and not button.instate(["disabled"]):
+                button.invoke()
+
+    click("Configure…")
+    click("Calibrate…")
+    click("Teach New Part")
+    for table in dialog.all("Treeview"):
+        taught = [row for row in table.get_children() if "CBL-1001" in f"{row} {table.item(row, 'values')}"]
+        if taught:
+            table.selection_set(taught[0])
+            app.update()
+            click("Threshold…")
+            click("Delete")
+    history = reversed(app.context.actions.between(date.today(), date.today()))
+    entries = [(row["OL_ACTION"], row["OL_DESCRIPTION"], row["OL_PART_NUMBER"]) for row in history]
+    for number, device in ((1, "0, 800 x 450"), (2, "1, 1000 x 300")):
+        assert ("CAMERA_CHANGED", f"Camera {number}: device {device}", "") in entries
+        assert ("CAMERA_CALIBRATED", f"Camera {number}, optical measurement", "") in entries
+        for what in ("stripes", "object", "optical measurement"):
+            assert ("PART_TAUGHT", f"Camera {number}, {what}", "CBL-2002") in entries
+    assert ("THRESHOLD_CHANGED", "Camera 1, object: 0.70", "CBL-1001") in entries
+    for what in ("stripes", "object", "optical measurement"):
+        assert ("CHECK_DELETED", f"Camera 1, {what}", "CBL-1001") in entries
 
 
 def test_choosing_a_camera(app, cameras):  # noqa: F811

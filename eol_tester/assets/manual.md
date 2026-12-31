@@ -156,6 +156,14 @@ You need a login.
 
 - **Machine ID**: three characters. The last one is part of every traceability code.
 - **Archive folders**: two different folders for the copies of old results, for example on two different disks.
-- **Employees**: people who can test cables with their employee number, and log in with their password to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
+- **Employees**: people who can test cables with their employee number, and log in with their password to *Admin*, *App settings*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
 
 The file *EmployeeCodes.txt* in the folder *station_files* can hold more codes, for people who only test cables and must not log in. Whoever must not test any more has to be taken out of both.
+
+## App settings
+
+You need a login.
+
+**Login history** lists who logged in and what they did, the newest first: changes of parts, limits, employees, ports, cameras and lot sizes, lot labels that were printed again, archived results, and the start and end of testing each part. Choose the dates, the employee and what to show, and click **Search**. Logins that were refused are red. Click a line to read all of its details below the list.
+
+*Port settings* and *Lot labels* need no login, so their changes are listed without an employee.

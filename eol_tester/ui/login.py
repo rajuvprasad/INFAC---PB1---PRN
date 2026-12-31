@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from PIL import Image, ImageColor, ImageDraw
 
+from ..data.actions import LOGIN, REFUSED
 from ..data.employees import Employees
 from . import theme
 from .widgets import photo
@@ -20,14 +21,24 @@ CAPS_LOCK = 0x0002  # in the state of a key event
 
 
 class LoginPage(ttk.Frame):
-    """Asks for an employee and password. `employee_number` stays None if cancelled."""
+    """Asks for an employee and password. `employee_number` stays None if cancelled.
+
+    `record` gets the number of whoever tried, and whether the password was right.
+    """
 
     _last_number = ""  # who logged in last, to be offered first the next time
 
-    def __init__(self, parent: tk.Misc, employees: Employees, purpose: str, machine_id: str):
+    def __init__(
+        self,
+        parent: tk.Misc,
+        employees: Employees,
+        purpose: str,
+        machine_id: str,
+        record: Callable[[str, bool], None],
+    ):
         super().__init__(parent)
         self.employee_number: str | None = None
-        self._employees = employees
+        self._employees, self._record = employees, record
         self._numbers = {f"{e.number} - {e.full_name}": e.number for e in employees.active()}
 
         card = tk.Frame(self, background=theme.LINE, padx=1, pady=1)
@@ -157,7 +168,9 @@ class LoginPage(ttk.Frame):
         else:
             self._say("Checking…", theme.MUTED)
             self.update_idletasks()
-            if self._employees.check_password(number, password):
+            is_right = self._employees.check_password(number, password)
+            self._record(number, is_right)
+            if is_right:
                 self.employee_number = LoginPage._last_number = number
                 self.destroy()
                 return
@@ -182,8 +195,17 @@ def _panel_picture(width: int, height: int) -> Image.Image:
 
 def ask_login(screen: Screen, employees: Employees, purpose: str) -> str | None:
     """Show the login page instead of the screen. Return the number of the employee who logged in, or None."""
-    app = screen.app
-    page = LoginPage(app.content, employees, purpose, screen.context.config.machine_id)
+    app, actions = screen.app, screen.context.actions
+    what = purpose.removeprefix("to ")
+    what = what[0].upper() + what[1:]
+
+    def record(number: str, is_right: bool) -> None:
+        if is_right:
+            actions.add(LOGIN, what, employee=number)
+        else:
+            actions.add(REFUSED, f"{what}: wrong password", employee=number)
+
+    page = LoginPage(app.content, employees, purpose, screen.context.config.machine_id, record)
     screen.pack_forget()
     page.pack(fill="both", expand=True)
     app.login = page

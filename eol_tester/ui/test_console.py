@@ -10,6 +10,7 @@ from tkinter import font, messagebox, ttk
 from typing import Any
 
 from .. import engine as events
+from ..data.actions import LOGIN, REFUSED
 from ..data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK
 from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, CameraResult, Spec, SpecResult
 from ..engine import Cameras, SessionSetup, TestEngine
@@ -290,11 +291,13 @@ class TestScreen(Screen):
         try:
             allowed = registered or code in self.context.files.employee_codes()
         except StationFileError as error:
+            self.context.actions.add(REFUSED, "Test cables: not registered", employee=code)
             self._alerts.add(
                 "Not authorized", f"Employee code {code} is not registered in Admin, and {error}."
             )
             return
         if not allowed:
+            self.context.actions.add(REFUSED, "Test cables: not authorized", employee=code)
             self._employee.clear()
             self._alerts.add(
                 "Not authorized",
@@ -305,6 +308,7 @@ class TestScreen(Screen):
         self._employee.lock()
         if registered:
             self._employee.text.set(registered)
+        self.context.actions.add(LOGIN, "Test cables", employee=registered or code)
         self._alc.open()
         self._say("Scan the ALC code")
 
@@ -346,6 +350,16 @@ class TestScreen(Screen):
             self._release_cameras(*engine.cameras.checks)
         self._next.state(["!disabled"])
         self._alerts.clear()
+        self._record("TEST_STARTED")
+
+    def _record(self, action: str) -> None:
+        model = self._setup.model
+        self.context.actions.add(
+            action,
+            f"{model.model_name}, ALC {model.alc_code}",
+            employee=self._employee.get().strip(),
+            part=model.part_number,
+        )
 
     def _show_part(self, setup: SessionSetup, cameras: Cameras | None) -> None:
         model = setup.model
@@ -627,6 +641,7 @@ class TestScreen(Screen):
         if engine.production_started:
             self._print_ending_label(engine)
         problems = engine.close()
+        self._record("TEST_ENDED")
         # Lot labels printed on closing report their problems as events.
         while not self._events.empty():
             event = self._events.get()

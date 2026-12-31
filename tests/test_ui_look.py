@@ -205,7 +205,7 @@ def test_the_tiles_of_the_main_menu(app):
     app.show_home()
     app.update()
     tiles = app._screen._tiles
-    assert len(tiles) == 10 and not any(tile.instate(["disabled"]) for tile in tiles.values())
+    assert len(tiles) == 11 and not any(tile.instate(["disabled"]) for tile in tiles.values())
     tile = tiles["Lot labels"]
     tile._about.event_generate("<Enter>")  # its texts are part of the button
     assert tile.instate(["active"])

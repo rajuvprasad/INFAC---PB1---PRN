@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import tkinter as tk
+from functools import partial
 from tkinter import messagebox, ttk
 
 from ...vision import camera as cam_io
@@ -77,15 +78,18 @@ class VisionSettingsScreen(Screen):
         use_models(self.context.models)
 
     def on_show(self) -> None:
-        if ask_login(self, self.context.employees, "to set up the cameras") is None:
+        user = ask_login(self, self.context.employees, "to set up the cameras")
+        if user is None:
             self.app.after_idle(self.app.show_home)
             return
         PageBar(self)
-        render(self)
+        render(self, partial(self.context.actions.add, employee=user))
 
 
-def render(parent):
-    """Fill `parent` with the cameras, their tabs and the taught parts."""
+def render(parent, record):
+    """Fill `parent` with the cameras, their tabs and the taught parts.
+
+    `record` puts what is done here in the login history."""
 
     v_cfg = load_vision_config()
     alive = {"page": True}
@@ -297,6 +301,9 @@ def render(parent):
     def _configure_camera(source):
         number = source[-1]
         if open_camera_dialog(parent, source, "Camera %s" % number, picture=True):
+            cam = load_camera(source)
+            record("CAMERA_CHANGED", "Camera %s: device %d, %d x %d" % (number, cam["index"], cam["width"], cam["height"])
+                   if cam["enabled"] else "Camera %s: no device" % number)
             _refresh_camera(source)
             for refresh in on_camera_changed[source]:
                 refresh()
@@ -318,6 +325,7 @@ def render(parent):
                                  parent=parent)
             return
         v_cfg.update(cfg)
+        record("CAMERA_ON" if cfg[CHECK_KEYS[source]] else "CAMERA_OFF", "Camera %s" % source[-1])
 
     def _camera_strip(source):
         number = source[-1]
@@ -555,6 +563,7 @@ def render(parent):
                                      parent=parent)
                 return
             v_cfg.update(cfg)
+            record("THRESHOLD_CHANGED", "Camera %s, object: %.2f for all parts without their own" % (number, val))
             ctrl.reload_config()
             initial["value"] = val
             enable_button(btn_save, False)
@@ -570,6 +579,7 @@ def render(parent):
         def _teach(part_number=None):
             saved = open_object_teach(parent, ctrl, part_number)
             if saved:
+                record("PART_TAUGHT", "Camera %s, object" % number, part=saved)
                 _refresh_table(select=saved)
 
         def _reteach():
@@ -590,6 +600,8 @@ def render(parent):
             if info is None:
                 return
             if open_threshold_dialog(parent, ctrl, value, info["threshold"]):
+                record("THRESHOLD_CHANGED", "Camera %s, object: %.2f" % (number, ctrl.model_info(value)["threshold"]),
+                       part=value)
                 _refresh_table(select=value)
 
         def _map_orphan():
@@ -607,6 +619,7 @@ def render(parent):
             except ValueError as e:
                 messagebox.showerror("Map Model", str(e), parent=parent)
                 return
+            record("PART_TAUGHT", "Camera %s, object: uses the file %s" % (number, filename), part=pno)
             _refresh_table(select=pno)
 
         def _delete():
@@ -622,6 +635,7 @@ def render(parent):
                 except OSError as e:
                     messagebox.showerror("Delete", str(e), parent=parent)
                     return
+                record("CHECK_DELETED", "Camera %s, object: the unused file %s" % (number, value))
             elif kind == "part":
                 if not confirm(
                         "Delete Dataset",
@@ -630,6 +644,7 @@ def render(parent):
                         % (number, value, number), parent=parent):
                     return
                 ctrl.delete_model(value)
+                record("CHECK_DELETED", "Camera %s, object" % number, part=value)
             else:
                 return
             _refresh_table()
@@ -800,6 +815,7 @@ def render(parent):
         def _stripe_teach(part_number=None):
             saved = open_stripe_teach(parent, check, part_number)
             if saved:
+                record("PART_TAUGHT", "Camera %s, stripes" % number, part=saved)
                 _refresh_stripes(select=saved)
 
         def _stripe_test():
@@ -817,6 +833,7 @@ def render(parent):
                     parent=parent):
                 return
             check.delete_model(pno)
+            record("CHECK_DELETED", "Camera %s, stripes" % number, part=pno)
             _refresh_stripes()
 
         btn_s_teach = make_button(s_toolbar, "Teach New Part", BTN_SUCCESS,
@@ -985,11 +1002,13 @@ def render(parent):
 
         def _o_calibrate():
             if open_optical_scale(parent, check):
+                record("CAMERA_CALIBRATED", "Camera %s, optical measurement" % number)
                 _refresh_optical()
 
         def _o_teach(part_number=None):
             saved = open_optical_teach(parent, check, part_number)
             if saved:
+                record("PART_TAUGHT", "Camera %s, optical measurement" % number, part=saved)
                 _refresh_optical(select=saved)
 
         def _o_test():
@@ -1007,6 +1026,7 @@ def render(parent):
                     parent=parent):
                 return
             check.delete_model(pno)
+            record("CHECK_DELETED", "Camera %s, optical measurement" % number, part=pno)
             _refresh_optical()
 
         btn_o_teach = make_button(o_toolbar, "Teach New Part", BTN_SUCCESS,

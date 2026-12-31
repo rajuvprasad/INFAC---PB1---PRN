@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from .config import Config
+from .data.actions import ActionLog
 from .data.employees import Employees
 from .data.lots import Lots
 from .data.models import Models
@@ -31,6 +32,7 @@ class AppContext:
     models: Models = field(init=False)
     records: TestRecords = field(init=False)
     lots: Lots = field(init=False)
+    actions: ActionLog = field(init=False)
 
     def __post_init__(self) -> None:
         vision_config.use_folder(self.config.path.parent / vision_config.FOLDER_NAME)
@@ -38,6 +40,7 @@ class AppContext:
         self.models = Models(self.database)
         self.records = TestRecords(self.database)
         self.lots = Lots(self.database)
+        self.actions = ActionLog(self.database, self.config)
 
     @classmethod
     def create(cls, config: Config, files: StationFiles, *, simulated: bool = False) -> AppContext:

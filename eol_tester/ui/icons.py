@@ -97,6 +97,14 @@ def _admin(pen: _Pen) -> None:
     pen.line(4.8, 27.5, 27.2, 27.5)
 
 
+def _app_settings(pen: _Pen) -> None:
+    pen.circle(16, 16, 9)
+    pen.circle(16, 16, 3.4)
+    for x, y in ((0, 1), (1, 0), (0.707, 0.707), (0.707, -0.707)):
+        for side in (1, -1):
+            pen.line(*(16 + side * reach * part for reach in (9.5, 12.8) for part in (x, y)))
+
+
 def _manual(pen: _Pen) -> None:
     pen.shape(16, 8, 11, 5.5, 4, 5.5, 4, 25, 11, 25, 16, 27.5, 21, 25, 28, 25, 28, 5.5, 21, 5.5)
     pen.line(16, 8, 16, 27)
@@ -118,7 +126,7 @@ def _exit(pen: _Pen) -> None:
 _ICONS = {
     "test": _test, "work data": _work_data, "lot labels": _lot_labels, "model settings": _model_settings,
     "vision settings": _vision_settings, "port settings": _port_settings, "admin": _admin,
-    "user manual": _manual, "support": _support, "exit": _exit,
+    "app settings": _app_settings, "user manual": _manual, "support": _support, "exit": _exit,
 }  # fmt: skip
 
 

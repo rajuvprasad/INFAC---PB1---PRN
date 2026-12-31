@@ -55,7 +55,7 @@ class Tile(ttk.Frame):
     TEXT_WIDTH = 164
 
     def __init__(self, parent: tk.Misc, name: str, about: str, command: Callable[[], None], is_main: bool = False):
-        super().__init__(parent, style="Main.Tile.TFrame" if is_main else "Tile.TFrame", padding=(16, 14), takefocus=True)
+        super().__init__(parent, style="Main.Tile.TFrame" if is_main else "Tile.TFrame", padding=(16, 11), takefocus=True)
         self._command, self._title, self._is_main = command, name, is_main
         self._icon = tk.Label(self, borderwidth=0)
         self._caption = tk.Label(self, text=name, font="EolTitle" if is_main else "EolCard", borderwidth=0, pady=0)

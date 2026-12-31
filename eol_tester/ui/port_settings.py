@@ -144,6 +144,7 @@ class PortSettingsScreen(Screen):
             parent=self,
         ):
             return
+        changes = ", ".join(f"{name}: {old or 'none'} → {new or 'none'}" for name, old, new in self._changes())
         config = self.context.config
         config.plc, config.lvdt = self._entered(PLC), self._entered(LVDT)
         config.loadcells = [self._entered(device) for device in LOAD_DEVICES]
@@ -151,6 +152,8 @@ class PortSettingsScreen(Screen):
         config.label_printer = self._label_printer.get().strip()
         config.lot_printer = self._lot_printer.get().strip()
         config.save()
+        if changes:
+            self.context.actions.add("PORTS_CHANGED", changes)
         messagebox.showinfo("Port settings", "The settings are saved.", parent=self)
 
     # ----- live test -----
