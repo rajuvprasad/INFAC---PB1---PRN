@@ -412,8 +412,9 @@ class DateField(ttk.Frame):
             self._on_change()
 
     def _pick(self) -> None:
-        popup = tk.Toplevel(self, background=theme.SURFACE, borderwidth=1, relief="solid")
+        popup = tk.Toplevel(self, background=theme.SURFACE, padx=12, pady=10)
         popup.title("Pick a date")
+        popup.resizable(False, False)
         popup.transient(self.winfo_toplevel())
         popup.geometry(
             f"+{self._button.winfo_rootx()}"
@@ -428,18 +429,16 @@ class DateField(ttk.Frame):
             child.destroy()
         previous = (month - timedelta(days=1)).replace(day=1)
         following = (month + timedelta(days=31)).replace(day=1)
-        ttk.Button(popup, text="‹", width=2, command=lambda: self._draw_month(popup, previous)).grid(
-            row=0, column=0
-        )
-        ttk.Label(popup, text=f"{month:%B %Y}", style="Bold.TLabel", background=theme.SURFACE).grid(
-            row=0, column=1, columnspan=5
-        )
-        ttk.Button(popup, text="›", width=2, command=lambda: self._draw_month(popup, following)).grid(
-            row=0, column=6
-        )
+        day_button = partial(ttk.Button, popup, style="Day.TButton")
+        day_button(text="‹", command=lambda: self._draw_month(popup, previous)).grid(row=0, column=0)
+        ttk.Label(popup, text=f"{month:%B %Y}", style="Card.Title.TLabel").grid(row=0, column=1, columnspan=5)
+        later = day_button(text="›", command=lambda: self._draw_month(popup, following))
+        later.grid(row=0, column=6)
+        if self._latest and following > self._latest:
+            later.state(["disabled"])
         for column, name in enumerate(calendar.day_abbr):
-            ttk.Label(popup, text=name, style="Muted.TLabel", background=theme.SURFACE).grid(
-                row=1, column=column
+            ttk.Label(popup, text=name, style="Card.Muted.TLabel", font="EolSmall").grid(
+                row=1, column=column, pady=(8, 2)
             )
 
         def choose(day: date) -> None:
@@ -450,12 +449,15 @@ class DateField(ttk.Frame):
             for column, day in enumerate(week):
                 if day.month != month.month:
                     continue
-                button = ttk.Button(popup, text=day.day, width=3, command=lambda d=day: choose(d))
+                button = day_button(text=day.day, command=lambda d=day: choose(d))
                 if day == self.value:
-                    button.configure(style="Primary.TButton")
+                    button.configure(style="Chosen.Day.TButton")
                 if self._latest and day > self._latest:
                     button.state(["disabled"])
                 button.grid(row=row + 2, column=column, padx=1, pady=1)
+        ttk.Button(popup, text="Today", command=lambda: choose(date.today())).grid(
+            row=8, column=0, columnspan=7, sticky="ew", pady=(10, 0)
+        )
 
 
 def photo(master: tk.Misc, image: Image.Image) -> tk.PhotoImage:

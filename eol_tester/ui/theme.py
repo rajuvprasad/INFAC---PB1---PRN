@@ -85,6 +85,16 @@ def setup(root: tk.Tk) -> None:
         off_fill="#dfb9bb", off_text="#ffffff", focus=INK, behind=BACKGROUND,
     )  # fmt: skip
 
+    # The days of the calendar have no outline until the mouse is over them.
+    style.configure("Day.TButton", padding=(2, 6), width=4)
+    shapes.add_button(
+        root, "Day.TButton", fill=SURFACE, text=INK, line=SURFACE, hover=SELECTED, pressed="#b9d2e9",
+        off_fill=SURFACE, off_text="#b4bdc6", focus=ACCENT, behind=SURFACE,
+    )  # fmt: skip
+    shapes.add_button(
+        root, "Chosen.Day.TButton", fill=ACCENT, text="#ffffff", line=ACCENT, hover="#22557c", pressed="#1a4262",
+        off_fill=SURFACE, off_text="#b4bdc6", focus=INK, behind=SURFACE,
+    )  # fmt: skip
     shapes.add_fields(
         root, fill=SURFACE, line="#bcc5ce", hover="#8f9ba7", focus=ACCENT, off_fill="#e9edf1", off_line=LINE,
         arrow=MUTED, off_arrow="#b4bdc6", behind=BACKGROUND,
