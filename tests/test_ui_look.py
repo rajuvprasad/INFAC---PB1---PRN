@@ -82,12 +82,44 @@ def test_the_limits_are_as_large_as_the_window_allows(app):
 @pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))
 @pytest.mark.parametrize("count", (1, 3, 6, 8))
 def test_all_limits_and_results_are_in_view(app, size, count):
-    table = show_limits(app, size, ["A very long description of what is measured, in many words"] * count)._spec_table
+    screen = show_limits(app, size, ["A very long description of what is measured, in many words"] * count)
+    table = screen._spec_table
     rows = table.tree.get_children()
     assert len(rows) == count
     for row in (rows[0], rows[-1]):
         x, y, width, height = table.tree.bbox(row, "result")
         assert x + width <= table.tree.winfo_width() and y + height <= table.tree.winfo_height()
+    for widget in (screen._next, screen._alc, screen._employee):
+        assert widget.winfo_rooty() + widget.winfo_height() <= screen.winfo_rooty() + screen.winfo_height()
+
+
+def test_the_boxes_for_the_codes_say_what_they_are_for(app):
+    app.show(TestScreen)
+    screen = app._screen
+    app.update()
+    employee, alc = screen._employee, screen._alc
+
+    def named(box):
+        app.update_idletasks()
+        return bool(box._watermark.winfo_manager()) and box._watermark.cget("text")
+
+    employee._show_watermark(has_keyboard=True)
+    assert not named(employee) and named(alc) == "ALC CODE"  # room for the code that is typed
+    employee._show_watermark(has_keyboard=False)
+    assert named(employee) == "EMPLOYEE CODE" and employee.text.get() == ""
+    employee.submit()  # an empty box holds no code
+    assert not screen._alerts.texts and alc.instate(["disabled"])
+
+    employee.text.set("1234")
+    employee.submit()
+    assert not named(employee) and employee.instate(["disabled"]) and alc.instate(["!disabled"])
+    assert employee.text.get() == "1234" and screen._next.instate(["disabled"])
+    # From left to right as in EOL_TESTER; the Tab key goes in the order of use.
+    assert screen._next.winfo_x() < alc.winfo_x() < employee.winfo_x()
+    row = employee.master
+    assert row.winfo_children() == [employee, alc, screen._next]
+    employee.destroy()
+    assert list(row.children.values()) == [alc, screen._next]  # nothing of it is left behind
 
 
 def test_totals_are_grey_while_they_are_zero(app):

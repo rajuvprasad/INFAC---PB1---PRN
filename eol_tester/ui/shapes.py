@@ -125,6 +125,24 @@ def add_fields(
     style.layout("TCombobox", [("Field.box", {"sticky": "nswe", "children": choice})])
 
 
+def add_code_box(root: tk.Misc, style_name: str, *, fill: str, line: str, focus: str, behind: str) -> None:
+    """An entry in a colour of its own, which it keeps while it is locked."""
+    style = ttk.Style(root)
+    element = f"{style_name}.box"
+    style.element_create(
+        element,
+        "image",
+        _box(root, element, fill, line, behind=behind),
+        ("focus", "!disabled", _box(root, f"{element}.focus", fill, focus, behind=behind, width=2)),
+        border=7,
+        padding=1,
+        **NO_MINIMUM,
+        sticky="nswe",
+    )
+    text = [("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})]
+    style.layout(style_name, [(element, {"sticky": "nswe", "children": text})])
+
+
 def add_card(root: tk.Misc, style_name: str, *, fill: str, line: str, behind: str) -> None:
     """A frame that is a rounded panel."""
     style = ttk.Style(root)

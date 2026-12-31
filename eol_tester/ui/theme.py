@@ -29,6 +29,10 @@ HEAD = "#e6ebf0"
 STRIPE = "#f7f9fb"
 BAND = "#fff7bf"
 
+# The boxes for the codes and the button for the next part, as operators know them from EOL_TESTER.
+YELLOW = "#ffff00"
+AQUA = "#00ffff"
+
 
 def setup(root: tk.Tk) -> None:
     root.configure(background=BACKGROUND)
@@ -107,6 +111,15 @@ def setup(root: tk.Tk) -> None:
     style.configure("TSpinbox", fieldbackground=SURFACE, padding=5, bordercolor="#bcc5ce", arrowcolor=MUTED,
                     lightcolor=SURFACE, darkcolor=SURFACE, background=SURFACE)  # fmt: skip
     style.configure("Scan.TEntry", padding=(8, 7))
+    for name, colour, line in (("Employee.TEntry", YELLOW, "#b3b300"), ("Alc.TEntry", AQUA, "#00a3a3")):
+        shapes.add_code_box(root, name, fill=colour, line=line, focus=INK, behind=BACKGROUND)
+        style.configure(name, padding=(8, 7))
+        style.map(name, foreground=[("disabled", INK)])
+    shapes.add_button(
+        root, "Next.TButton", fill=YELLOW, text=INK, line="#b3b300", hover="#e6e600", pressed="#cccc00",
+        off_fill="#fafac8", off_text="#808080", off_line="#d6d6a0", focus=INK, behind=BACKGROUND,
+    )  # fmt: skip
+    style.configure("Next.TButton", padding=(4, 7), font="EolCard", anchor="center")
     for field in ("Login.TEntry", "Login.TCombobox"):
         style.configure(field, padding=(10, 9))
     style.configure("Login.TButton", padding=(14, 9))

@@ -28,9 +28,10 @@ from .part_picture import PartPicture
 from .widgets import AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
-SPEC_SIZES = range(20, 9, -1)  # of the text in the table of the limits, the best first
-CABLES_HEIGHT = 136  # what the text leaves to the list of cables: its heading and the last four
-CABLES_LEAST = 80  # the same for the smallest sizes
+SPEC_SIZES = range(20, 8, -1)  # of the text in the table of the limits, the best first
+CABLES_HEIGHT = 140  # what the text leaves to the list of cables: its heading and the last four
+CABLES_LEAST = 66  # the same for the smallest sizes
+NEXT_MODEL = "CLICK HERE TO MOVE TO NEXT MODEL"
 
 # Lamp -> (name of the OK coil, name of the NG coil)
 LAMPS = {
@@ -90,19 +91,9 @@ class TestScreen(Screen):
     def _build_top(self) -> None:
         top = ttk.Frame(self)
         top.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
-        top.columnconfigure(3, weight=1)
-        add_back_button(self, top).grid(row=1, column=0, sticky="ns", padx=(0, 12))
-        ttk.Label(top, text="1  Employee code", style="Muted.TLabel", font="EolSmall").grid(row=0, column=1, sticky="w")
-        self._employee = ScanEntry(top, self._check_employee, width=10, font="EolLarge")
-        self._employee.grid(row=1, column=1)
-        ttk.Label(top, text="2  ALC code", style="Muted.TLabel", font="EolSmall").grid(
-            row=0, column=2, sticky="w", padx=(10, 0)
-        )
-        self._alc = ScanEntry(top, self._start_session, width=10, font="EolLarge")
-        self._alc.grid(row=1, column=2, padx=(10, 0))
-        self._alc.close()
-        self._message = tk.Label(top, background=theme.INK, foreground="#ffffff", font="EolTitle", padx=14)
-        self._message.grid(row=0, rowspan=2, column=3, sticky="nsew", padx=(14, 0))
+        add_back_button(self, top).pack(side="left", fill="y", padx=(0, 12))
+        self._message = tk.Label(top, background=theme.INK, foreground="#ffffff", font="EolTitle", padx=14, pady=2)
+        self._message.pack(side="left", fill="both", expand=True)
 
     def _build_machine(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
@@ -112,13 +103,8 @@ class TestScreen(Screen):
         self._alerts = AlertBar(parent)
         self._alerts.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         self._alerts.grid_remove()
-        part = ttk.Frame(parent)
-        part.grid(row=1, column=0, sticky="ew", pady=(0, 6))
-        self._next = ttk.Button(part, text="Next model", command=self._next_model)
-        self._next.pack(side="right")
-        self._next.state(["disabled"])
-        self._part_name = ttk.Label(part, text="No part yet", style="Heading.TLabel", anchor="center")
-        self._part_name.pack(side="left", fill="x", expand=True)
+        self._part_name = ttk.Label(parent, text="No part yet", style="Heading.TLabel", anchor="center")
+        self._part_name.grid(row=1, column=0, sticky="ew", pady=(0, 6))
         self._picture = PartPicture(parent)
         self._picture.configure(height=110)  # and more if there is room
         self._picture.grid(row=2, column=0, sticky="nsew")
@@ -147,7 +133,7 @@ class TestScreen(Screen):
 
     def _build_results(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(3, weight=1, minsize=80)
+        parent.rowconfigure(3, weight=1)  # gives way first, so that the codes below stay in view
         self._spec_table = Table(
             parent,
             [
@@ -201,8 +187,8 @@ class TestScreen(Screen):
         card.grid(row=1, column=2, sticky="nsew", pady=(6, 0))
         self._lot_count = ttk.Label(card.head, text="–", style="Card.Bold.TLabel")
         self._lot_count.pack(side="right")
-        self._lot_bar = ttk.Progressbar(card.body, style="Horizontal.TProgressbar")
-        self._lot_bar.pack(fill="x", pady=(0, 4))
+        self._lot_bar = ttk.Progressbar(card.head, style="Horizontal.TProgressbar", length=60)
+        self._lot_bar.pack(side="left", fill="x", expand=True, padx=12)
         lot = ttk.Frame(card.body, style="Body.TFrame")
         lot.pack(fill="x")
         lot.columnconfigure((1, 3), weight=1)
@@ -232,6 +218,35 @@ class TestScreen(Screen):
             empty="The good cables of today appear here.",
         )
         self._cables.grid(row=3, column=0, sticky="nsew")
+        self._build_codes(parent).grid(row=4, column=0, sticky="ew", pady=(6, 0))
+
+    def _build_codes(self, parent: ttk.Frame) -> ttk.Frame:
+        """The way from part to part, in the order and the colours of EOL_TESTER."""
+        row = ttk.Frame(parent)
+        for column, weight in enumerate((5, 2, 3)):
+            row.columnconfigure(column, weight=weight, uniform="codes")
+        # Made in the order in which they are used, which the Tab key follows.
+        options = dict(font="EolLarge", justify="center", width=4)
+        self._employee = ScanEntry(
+            row, self._check_employee, watermark="EMPLOYEE CODE", colour=theme.YELLOW, style="Employee.TEntry", **options
+        )
+        self._employee.grid(row=0, column=2, sticky="nsew", padx=(6, 0))
+        self._alc = ScanEntry(
+            row, self._start_session, watermark="ALC CODE", colour=theme.AQUA, style="Alc.TEntry", **options
+        )
+        self._alc.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        self._alc.close()
+        self._next = ttk.Button(row, text=NEXT_MODEL, style="Next.TButton", command=self._next_model)
+        self._next.grid(row=0, column=0, sticky="nsew")
+        self._next.state(["disabled"])
+        self._next.bind("<Configure>", lambda event: self._fit_next(event.width))
+        return row
+
+    def _fit_next(self, width: int) -> None:
+        fits = font.nametofont("EolCard", self).measure(NEXT_MODEL) + 24 <= width
+        style, best = ttk.Style(self), "EolCard" if fits else "EolHead"
+        if style.lookup("Next.TButton", "font") != best:
+            style.configure("Next.TButton", font=best)
 
     def _build_simulator(self, parent: ttk.Frame) -> None:
         box = ttk.Frame(parent)

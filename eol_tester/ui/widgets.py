@@ -56,7 +56,7 @@ class Tile(ttk.Frame):
 
     def __init__(self, parent: tk.Misc, name: str, about: str, command: Callable[[], None], is_main: bool = False):
         super().__init__(parent, style="Main.Tile.TFrame" if is_main else "Tile.TFrame", padding=(16, 14), takefocus=True)
-        self._command, self._name, self._is_main = command, name, is_main
+        self._command, self._title, self._is_main = command, name, is_main
         self._icon = tk.Label(self, borderwidth=0)
         self._caption = tk.Label(self, text=name, font="EolTitle" if is_main else "EolCard", borderwidth=0, pady=0)
         self._about = tk.Label(self, text=about, font="TkDefaultFont" if is_main else "EolSmall", justify="left",
@@ -87,7 +87,7 @@ class Tile(ttk.Frame):
         muted = theme.OFF if not enabled else "#ffe3e4" if self._is_main else theme.MUTED
         drawn = theme.OFF if not enabled else "#ffffff" if self._is_main else theme.BRAND
         self.configure(takefocus=enabled, cursor="hand2" if enabled else "")
-        self._icon.configure(image=icon(self, self._name.lower(), drawn, behind), background=behind)
+        self._icon.configure(image=icon(self, self._title.lower(), drawn, behind), background=behind)
         self._caption.configure(background=behind, foreground=ink)
         self._about.configure(background=behind, foreground=muted)
 
@@ -311,6 +311,8 @@ class ScanEntry(ttk.Entry):
     Scanners may or may not send Enter at the end. A burst of characters that is
     too fast to be typed by hand is submitted when it stops; anything else is
     submitted with Enter.
+
+    `watermark` stands in the empty box until it has the keyboard.
     """
 
     IDLE_MS = 150
@@ -322,10 +324,13 @@ class ScanEntry(ttk.Entry):
         on_submit: Callable[[str], None],
         on_first_key: Callable[[], None] | None = None,
         submit_after_ms: int | None = None,
+        watermark: str = "",
+        colour: str = theme.SURFACE,
+        style: str = "Scan.TEntry",
         **options: Any,
     ):
         self.text = tk.StringVar(parent)
-        super().__init__(parent, textvariable=self.text, style="Scan.TEntry", **options)
+        super().__init__(parent, textvariable=self.text, style=style, **options)
         self._on_submit = on_submit
         self._on_first_key = on_first_key
         self._submit_after_ms = submit_after_ms
@@ -336,6 +341,22 @@ class ScanEntry(ttk.Entry):
         self.text.trace_add("write", lambda *_: self._changed())
         self.bind("<Return>", lambda _: self.submit())
         self.bind("<Destroy>", lambda _: self._cancel_timers())
+        # Beside the text and not in it, so it can never be taken for a code.
+        self._watermark = tk.Label(
+            self, text=watermark, background=colour, foreground=theme.MUTED, font="EolCard", pady=0
+        )
+        self._watermark.bind("<Button-1>", lambda _: self.instate(["!disabled"]) and self.focus_set())
+        self._has_keyboard = False
+        self.bind("<FocusIn>", lambda _: self._show_watermark(True))
+        self.bind("<FocusOut>", lambda _: self._show_watermark(False))
+        self._show_watermark(False)
+
+    def _show_watermark(self, has_keyboard: bool) -> None:
+        self._has_keyboard = has_keyboard
+        if self._watermark.cget("text") and not self.text.get() and not (has_keyboard and self.instate(["!disabled"])):
+            self._watermark.place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            self._watermark.place_forget()
 
     def open(self) -> None:
         self.state(["!disabled"])
@@ -343,8 +364,8 @@ class ScanEntry(ttk.Entry):
         self.focus_set()
 
     def close(self) -> None:
-        self.clear()
         self.state(["disabled"])
+        self.clear()
 
     def lock(self) -> None:
         """Keep the text visible but do not accept more."""
@@ -356,6 +377,7 @@ class ScanEntry(ttk.Entry):
         self.text.set("")
 
     def _changed(self) -> None:
+        self._show_watermark(self._has_keyboard)
         if not self.text.get():
             self._receiving = False
             self._cancel_timers()
