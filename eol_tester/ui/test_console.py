@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import queue
 import tkinter as tk
+from collections import Counter
 from datetime import date
 from functools import partial
 from tkinter import font, messagebox, ttk
@@ -17,15 +18,19 @@ from ..hardware.simulator import SimulatedRig
 from ..printing import PrintError
 from ..session import SessionError, build_engine
 from ..station_files import StationFileError
+from ..vision import config as vision_config
 from . import theme
 from .app import App, Screen, add_back_button
-from .chart import LineChart
+from .camera_view import CameraPopup, CameraView
+from .chart import SURFACE as CHART_SURFACE
+from .chart import HourChart, LineChart
 from .part_picture import PartPicture
 from .widgets import AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
-SPEC_SIZES = range(20, 10, -1)  # of the text in the table of the limits, the best first
+SPEC_SIZES = range(20, 9, -1)  # of the text in the table of the limits, the best first
 CABLES_HEIGHT = 136  # what the text leaves to the list of cables: its heading and the last four
+CABLES_LEAST = 80  # the same for the smallest sizes
 
 # Lamp -> (name of the OK coil, name of the NG coil)
 LAMPS = {
@@ -59,7 +64,8 @@ class TestScreen(Screen):
         self._ending = False
         self._has_ended = False  # the ending cable was rejected: the next part can begin
         self._is_asking = False  # whether to leave
-        self._views: dict[str, Any] = {}  # CAM1, CAM2 -> its CameraView
+        self._views: dict[str, CameraView] = {}  # CAM1 and CAM2
+        self._streams: dict[str, Any] = {}  # cam1, cam2 -> its live picture, until a session has the camera
         self._cameras_are_ahead = False  # they look at the next cable already
         self._popup: tk.Toplevel | None = None
 
@@ -77,6 +83,7 @@ class TestScreen(Screen):
         self._employee.open()
         self._say("Enter your employee code")
         self._handle_events()
+        self.after(200, self._open_cameras)  # once the page is in view: it can take a moment
 
     # ----- layout -----
 
@@ -99,8 +106,8 @@ class TestScreen(Screen):
 
     def _build_machine(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(2, weight=3)
-        parent.rowconfigure((4, 5), weight=2)
+        parent.rowconfigure(2, weight=4)
+        parent.rowconfigure(4, weight=5)
         # The alert takes its space from the picture and charts, so nothing else moves.
         self._alerts = AlertBar(parent)
         self._alerts.grid(row=0, column=0, sticky="ew", pady=(0, 6))
@@ -112,13 +119,9 @@ class TestScreen(Screen):
         self._next.state(["disabled"])
         self._part_name = ttk.Label(part, text="No part yet", style="Heading.TLabel", anchor="center")
         self._part_name.pack(side="left", fill="x", expand=True)
-        # The part, and beside it what the cameras see on a station that has them.
-        self._stage = ttk.Frame(parent)
-        self._stage.grid(row=2, column=0, sticky="nsew")
-        self._stage.rowconfigure(0, weight=1)
-        self._stage.columnconfigure(0, weight=1, uniform="stage")
-        self._picture = PartPicture(self._stage)
-        self._picture.grid(row=0, column=0, sticky="nsew")
+        self._picture = PartPicture(parent)
+        self._picture.configure(height=110)  # and more if there is room
+        self._picture.grid(row=2, column=0, sticky="nsew")
         self._picture.set_note("The picture of the part appears here.")
 
         lamps = ttk.Frame(parent)
@@ -130,16 +133,21 @@ class TestScreen(Screen):
             lamp.grid(row=0, column=column, sticky="nsew", padx=2)
             self._lamps[name] = lamp
 
-        self._load_chart = LineChart(parent, "Load", "peak per cable", LOAD_DEVICES, limits=(0, 10), height=110)
-        self._load_chart.grid(row=4, column=0, sticky="nsew", pady=(0, 6))
-        self._length_chart = LineChart(parent, "Length", "mm per cable", LENGTH_DEVICES, limits=(-5, 5), height=110)
-        self._length_chart.grid(row=5, column=0, sticky="nsew")
+        charts = tk.Frame(parent, background=CHART_SURFACE, highlightthickness=1, highlightbackground=theme.LINE)
+        charts.grid(row=4, column=0, sticky="nsew")
+        charts.columnconfigure(0, weight=1)
+        self._load_chart = LineChart(charts, "LOAD - GRAPH", LOAD_DEVICES, empty=(0, 100))
+        self._length_chart = LineChart(charts, "LENGTH - GRAPH", LENGTH_DEVICES, empty=(-5, 5))
+        self._hour_chart = HourChart(charts, "UPH - GRAPH (OK CABLES PER HOUR)")
+        for row, chart in enumerate((self._load_chart, self._length_chart, self._hour_chart)):
+            charts.rowconfigure(row, weight=1, uniform="chart")
+            chart.grid(row=row, column=0, sticky="nsew")
         if self.context.simulated:
             self._build_simulator(parent)
 
     def _build_results(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(4, weight=1, minsize=80)
+        parent.rowconfigure(3, weight=1, minsize=80)
         self._spec_table = Table(
             parent,
             [
@@ -159,36 +167,55 @@ class TestScreen(Screen):
         self._spec_size = 0
         parent.bind("<Configure>", lambda _: self._fit_specs())
 
-        scan = ttk.Frame(parent)
-        scan.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-        ttk.Label(scan, text="Printed label scan", style="Bold.TLabel").pack(side="left", padx=(0, 8))
+        # The cameras, and beside them the label scan and the lot.
+        middle = ttk.Frame(parent)
+        middle.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        middle.bind("<Configure>", lambda _: self._fit_specs())
+        middle.rowconfigure(1, weight=1)
+        for column, weight in enumerate((1, 1, 2)):
+            middle.columnconfigure(column, weight=weight, uniform="middle")
+        for column, source in enumerate(vision_config.SOURCES):
+            view = CameraView(middle, f"CAMERA {column + 1}", partial(self._stream, source))
+            view.grid(row=0, rowspan=2, column=column, sticky="nsew", padx=(0, 6))
+            self._views[source.upper()] = view
+        self._show_idle_cameras()
+
+        scan = tk.LabelFrame(
+            middle, text="PRINTED LABEL SCAN", background=theme.BACKGROUND, foreground=theme.INK, font="EolHead",
+            borderwidth=1, relief="groove", padx=5, pady=4,
+        )  # fmt: skip
+        scan.grid(row=0, column=2, sticky="ew")
         self._scan = ScanEntry(
             scan,
             on_submit=lambda text: self._engine.submit_scan(text),
             on_first_key=lambda: self._engine.scan_started(),
             submit_after_ms=SCAN_LIMIT_MS,
             font="EolLarge",
+            width=10,
         )
-        self._scan.pack(side="left", fill="x", expand=True)
+        self._scan.pack(fill="x")
         self._scan.close()
 
-        card = Card(parent, "Current lot", "A partial lot label is printed on exit.")
-        card.grid(row=2, column=0, sticky="ew", pady=(8, 0))
-        lot = card.body
+        card = Card(middle, "Current lot")
+        card.configure(padding=(12, 6, 12, 8))
+        card.grid(row=1, column=2, sticky="nsew", pady=(6, 0))
+        self._lot_count = ttk.Label(card.head, text="–", style="Card.Bold.TLabel")
+        self._lot_count.pack(side="right")
+        self._lot_bar = ttk.Progressbar(card.body, style="Horizontal.TProgressbar")
+        self._lot_bar.pack(fill="x", pady=(0, 4))
+        lot = ttk.Frame(card.body, style="Body.TFrame")
+        lot.pack(fill="x")
         lot.columnconfigure((1, 3), weight=1)
         self._lot_values: dict[str, ttk.Label] = {}
-        for position, name in enumerate(("Lot no.", "OK today", "First code", "Last code")):
-            row, column = divmod(position, 2)
-            ttk.Label(lot, text=name, style="Card.Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(8 * column, 8))
+        for name, row, column in (("Lot no.", 0, 0), ("OK today", 0, 2), ("First code", 1, 0), ("Last code", 2, 0)):
+            ttk.Label(lot, text=name, style="Card.Muted.TLabel", font="EolSmall").grid(
+                row=row, column=column, sticky="w", padx=(0, 8)
+            )
             self._lot_values[name] = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
-            self._lot_values[name].grid(row=row, column=column * 2 + 1, sticky="w")
-        self._lot_bar = ttk.Progressbar(lot, style="Horizontal.TProgressbar")
-        self._lot_bar.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0), padx=(0, 10))
-        self._lot_count = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
-        self._lot_count.grid(row=2, column=3, sticky="w", pady=(4, 0))
+            self._lot_values[name].grid(row=row, column=column + 1, columnspan=3 if row else 1, sticky="w")
 
         self._totals = Totals(parent)
-        self._totals.grid(row=3, column=0, sticky="w", pady=(8, 6))
+        self._totals.grid(row=2, column=0, sticky="w", pady=6)
         self._show_totals([])
         self._cables = Table(
             parent,
@@ -204,7 +231,7 @@ class TestScreen(Screen):
             style="Compact.Treeview",
             empty="The good cables of today appear here.",
         )
-        self._cables.grid(row=4, column=0, sticky="nsew")
+        self._cables.grid(row=3, column=0, sticky="nsew")
 
     def _build_simulator(self, parent: ttk.Frame) -> None:
         box = ttk.Frame(parent)
@@ -267,7 +294,7 @@ class TestScreen(Screen):
             self._show_part(setup, engine.cameras)
             engine.start()
         except Exception as error:
-            self._show_cameras(None)
+            self._show_idle_cameras()
             self._alc.open()
             self._say("Scan the ALC code")
             if not isinstance(error, (SessionError, RigError, StationFileError)):
@@ -275,6 +302,8 @@ class TestScreen(Screen):
             self._alerts.add("Cannot start", str(error), key="start")
             return
         self._engine, self._rig = engine, rig
+        if engine.cameras:  # the session has opened them too, so the picture goes on
+            self._release_cameras(*engine.cameras.checks)
         self._next.state(["!disabled"])
         self._alerts.clear()
 
@@ -292,27 +321,49 @@ class TestScreen(Screen):
             shown.add("CAM2")
         self._cables.show_columns(shown)
         points = self.context.records.recent_readings(model.part_number, date.today())
-        limits = {spec.device: (spec.normal_min, spec.normal_max) for spec in model.specs}
         for chart in (self._load_chart, self._length_chart):
-            chart.show_series([d for d in DEVICES if d in used], limits)
+            chart.show_series([d for d in DEVICES if d in used])
             chart.load(points)
         self._show_cables()
-        self._show_cameras(cameras)
+        for source, checks in (cameras.checks if cameras else {}).items():
+            self._views[source.upper()].show_part(checks)
 
-    def _show_cameras(self, cameras: Cameras | None) -> None:
-        for view in self._views.values():
-            view.destroy()
-        self._views = {}
-        self._stage.columnconfigure((1, 2), weight=0, uniform="")
-        if cameras is None:
+    # ----- the cameras while no part is tested -----
+
+    def _open_cameras(self) -> None:
+        """Show each camera that is set up from the start, also one that does not check the cables."""
+        devices = {source: vision_config.load_camera_config(source) for source in self._idle_sources()}
+        if not any(device[0] >= 0 for device in devices.values()):
             return
-        from .camera_view import CameraView
+        from ..vision import camera
 
-        for column, (source, checks) in enumerate(cameras.checks.items(), start=1):
-            view = CameraView(self._stage, source.upper(), checks, partial(cameras.stream, source))
-            view.grid(row=0, column=column, sticky="nsew", padx=(8, 0))
-            self._stage.columnconfigure(column, weight=1, uniform="stage")
-            self._views[source.upper()] = view
+        for source, device in devices.items():
+            if device[0] >= 0 and source not in self._streams:
+                self._streams[source] = camera.acquire(*device)
+
+    def _idle_sources(self) -> list[str]:
+        """The cameras that the session, if there is one, does not use."""
+        used = self._engine.cameras.checks if self._engine and self._engine.cameras else ()
+        return [source for source in vision_config.SOURCES if source not in used]
+
+    def _show_idle_cameras(self) -> None:
+        for source in vision_config.SOURCES:
+            is_set_up = vision_config.load_camera_config(source)[0] >= 0
+            self._views[source.upper()].show_idle(vision_config.camera_on(source), is_set_up)
+
+    def _stream(self, source: str) -> Any:
+        if self._engine and self._engine.cameras and source in self._engine.cameras.checks:
+            return self._engine.cameras.stream(source)
+        return self._streams.get(source)
+
+    def _release_cameras(self, *sources: str) -> None:
+        for source in sources:
+            if stream := self._streams.pop(source, None):
+                stream.release()
+
+    def destroy(self) -> None:
+        self._release_cameras(*self._streams)
+        super().destroy()
 
     # ----- showing -----
 
@@ -325,7 +376,10 @@ class TestScreen(Screen):
         specs = [_spec_row(spec) for spec in self._setup.model.specs] if self._setup else []
         rows = max(3, len(specs))
         texts = [*specs, {"actual": "unreadable", "result": "PASS"}]
-        width, room = parent.winfo_width() - 4, parent.winfo_height() - CABLES_HEIGHT
+        width, room = parent.winfo_width() - 4, parent.winfo_height()
+        picture = min((width // 4 - 18) * 9 // 16, max((room - 400) // 2, 50))
+        for view in self._views.values():
+            view.set_picture_height(picture)
         for other in parent.grid_slaves():
             if other not in (table, self._cables):
                 above, below = _pair(other.grid_info()["pady"])
@@ -344,7 +398,7 @@ class TestScreen(Screen):
                 for column in table.columns
             }  # fmt: skip
             too_wide = sum(widths.values()) - width
-            if height <= room and too_wide <= 0:
+            if height <= room - (CABLES_HEIGHT if size > 11 else CABLES_LEAST) and too_wide <= 0:
                 break
         if too_wide > 0:  # cut a long description short, never the values
             widths["description"] = max(widths["description"] - too_wide, 40)
@@ -374,6 +428,7 @@ class TestScreen(Screen):
         self._cables.show(
             rows, tags=lambda index, _: ("band",) if (len(rows) - 1 - index) // 5 % 2 == 0 else ()
         )
+        self._hour_chart.show(Counter(row["TD_DATETIME"].hour for row in rows))
         scans = [row["TD_BARCODE_SCAN_RESULT"] for row in rows]
         self._show_totals(scans)
 
@@ -408,8 +463,6 @@ class TestScreen(Screen):
             self._popup.destroy()
             self._popup = None
         if not all(result.ok for result in results):
-            from .camera_view import CameraPopup
-
             self._popup = CameraPopup(self, results)
 
     def _show_lot(self, progress) -> None:

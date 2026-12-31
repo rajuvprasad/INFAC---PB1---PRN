@@ -40,6 +40,7 @@ def setup(root: tk.Tk) -> None:
             named.configure(family=family)
     base = font.nametofont("TkDefaultFont", root).actual("family")
     for name, size, weight in (
+        ("EolTiny", 8, "bold"),
         ("EolSmall", 10, "normal"),
         ("EolBold", 11, "bold"),
         ("EolHead", 10, "bold"),

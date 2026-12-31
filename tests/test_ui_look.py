@@ -8,7 +8,7 @@ import pytest
 
 from eol_tester.domain import DEVICES, Spec, SpecResult
 from eol_tester.ui import theme
-from eol_tester.ui.chart import LineChart
+from eol_tester.ui.chart import HourChart, LineChart, _curve
 from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.manual import ManualScreen
 from eol_tester.ui.test_console import TestScreen
@@ -160,23 +160,48 @@ def test_support_is_shown_until_it_is_closed(app):
     assert not window.winfo_exists()
 
 
-def test_a_chart_draws_the_limits_its_series_share(app):
-    chart = LineChart(app.content, "Length", "mm", ("P1", "P2"), limits=(-5, 5))
+def texts(chart):
+    return [chart.itemcget(item, "text") for item in chart.find_all() if chart.type(item) == "text"]
+
+
+def test_a_chart_shows_the_values_of_the_part(app):
+    chart = LineChart(app.content, "LENGTH - GRAPH", ("P1", "P2"), empty=(-5, 5), height=200)
     chart.pack(fill="both", expand=True)
-    chart.load([{"P1": 0.2, "P2": -0.1}, {"P1": 0.3, "P2": 8.0}])
     app.update()
+    assert {"LENGTH - GRAPH", "-5", "5", "1", "8", "P1", "P2"} <= set(texts(chart))
 
-    def limit_lines():
-        lines = [item for item in chart.find_all() if chart.type(item) == "line"]
-        return [chart._shared_limits, sum(chart.itemcget(item, "dash") != "" for item in lines)]
+    chart.show_series(["P2"])
+    chart.load([{"P1": 90.0, "P2": 2.9}])  # one cable is a dot, not a line
+    assert "P1" not in texts(chart) and "2" not in texts(chart)[-3:]
+    chart.load([{"P1": 90.0, "P2": value} for value in (2.9, 12.9, None, 7.0, 8.0)])
+    low, high = chart._scale()
+    assert low <= 2.9 and 12.9 <= high < 20
+    lines = [item for item in chart.find_all() if chart.type(item) == "line"]
+    curves = [item for item in lines if chart.itemcget(item, "smooth") == "raw"]
+    assert len(curves) == 2  # an unreadable value leaves a gap
 
-    assert limit_lines() == [None, 0]
-    chart.show_series(["P1", "P2"], {"P1": (-1.0, 1.0), "P2": (-1.0, 1.0)})
-    assert limit_lines() == [(-1.0, 1.0), 2]
-    chart.show_series(["P1", "P2"], {"P1": (-1.0, 1.0), "P2": (-2.0, 1.0)})
-    assert limit_lines() == [None, 0]
-    chart.show_series(["P2"], {"P1": (-1.0, 1.0), "P2": (-2.0, 20.0)})
-    assert limit_lines() == [(-2.0, 20.0), 2] and chart._scale()[1] >= 20
+
+def test_a_curve_goes_through_every_value_and_not_beyond():
+    points = [(0, 50.0), (10, 10.0), (20, 10.0), (30, 90.0)]
+    line = _curve(points)
+    pairs = list(zip(line[::2], line[1::2]))
+    assert pairs[::3] == points
+    assert min(y for _, y in pairs) == 10 and max(y for _, y in pairs) == 90
+
+
+def test_the_good_cables_of_every_hour(app):
+    chart = HourChart(app.content, "UPH", height=200)
+    chart.pack(fill="both", expand=True)
+    app.update()
+    assert "10" in texts(chart) and texts(chart)[-2:] == ["NOW  0", "DAY  0"]
+    now = datetime.now().hour
+    chart.show({now: 7, (now + 1) % 24: 45})
+    assert texts(chart)[-2:] == ["NOW  7", "DAY  52"] and chart._scale() == (0, 50)
+    bars = [item for item in chart.find_all() if chart.type(item) == "rectangle"][:2]
+    assert sorted(chart.itemcget(bar, "outline") for bar in bars) == ["#006400", "#ffffff"]
+    chart._hour = (now - 1) % 24  # an hour has begun since
+    chart._follow_the_clock()
+    assert chart._hour == now
 
 
 def test_the_knob_of_a_slider_is_where_its_value_is(app):

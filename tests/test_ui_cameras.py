@@ -10,6 +10,7 @@ import time
 import pytest
 
 from eol_tester.domain import CameraResult
+from eol_tester.ui.test_console import TestScreen
 from eol_tester.vision import camera
 from eol_tester.vision import config as vision_config
 from eol_tester.vision.optical import optical_check
@@ -46,6 +47,11 @@ def switch_on(*keys):
     vision_config.save_vision_config(settings)
 
 
+def shown(view):
+    """The verdict in a camera's frame, and its lines."""
+    return [text for text in (label.cget("text") for label in (view._strip, *view._lines)) if text]
+
+
 def rows(app):  # noqa: F811
     return app.context.database.query("SELECT ID, TD_OVERALL_STATUS, CAM1, CAM2 FROM TBL_TEST_DATA ORDER BY ID")
 
@@ -62,14 +68,14 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
     assert list(screen._views) == ["CAM1", "CAM2"]
     assert "CAM2" in screen._cables.tree.cget("displaycolumns")
     first, second = screen._views.values()
-    assert second._strip.cget("text") == "CAM2  NOTHING TAUGHT"
+    assert shown(first) == ["ON", "STRIPES  ready"] and shown(second) == ["ON", "Nothing taught"]
     wait_until(app, lambda: first._photo is not None)
 
     screen._simulate(False)  # the known-bad cable is not for the cameras
     wait_until(app, lambda: screen.ready_count >= 1)
     screen._simulate(True)
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
-    assert first._strip.cget("text") == "CAM1  PASS"
+    assert shown(first)[0] == "PASS"
     assert first._held is not None and screen._popup is None
     screen._simulate_scan(screen._last_trace_code)
     wait_until(app, lambda: screen.ready_count >= 2)
@@ -79,8 +85,9 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
     screen._simulate(True)
     wait_until(app, lambda: screen._popup is not None)
     wait_until(app, lambda: screen._message.cget("text") == "NG - CAM1")
-    assert first._lines[0].cget("text") == "STRIPES  yellow x2"
+    assert shown(first) == ["NG", "STRIPES NG  yellow x2"]
     wait_until(app, lambda: screen.ready_count >= 3)
+    assert shown(first) == ["ON", "STRIPES NG  yellow x2"], "in grey: it is about the last cable"
 
     app.show(WorkDataScreen)
     assert [(r["TD_OVERALL_STATUS"], r["CAM1"], r["CAM2"]) for r in rows(app)] == [
@@ -124,7 +131,38 @@ def test_a_camera_without_a_device_stops_the_start(app, cameras):  # noqa: F811
     switch_on("vision_enabled")
     screen = start_session(app)
     assert "Camera 1 is switched on but no device is chosen" in screen._alerts.texts[0]
-    assert screen._engine is None and not screen._views
+    assert screen._engine is None and shown(screen._views["CAM1"]) == ["ON"]
+    wait_until(app, lambda: "Not set up" in screen._views["CAM1"]._picture.cget("text"))
+
+
+def test_the_cameras_are_live_before_a_part_is_loaded(app, cameras):  # noqa: F811
+    switch_on("vision_enabled")
+    app.show(TestScreen)
+    screen = app._screen
+    first, second = screen._views.values()
+    wait_until(app, lambda: first._photo is not None and second._photo is not None)
+    assert shown(first) == ["ON"] and shown(second) == ["OFF"]
+
+    running = dict(camera._STREAMS)
+    screen._check_employee("1234")
+    screen._start_session("A1")
+    assert camera._STREAMS == running, "the session goes on with the same pictures"
+    assert set(screen._streams) == {"cam2"}
+    app.show_home()
+    assert not camera._STREAMS
+
+
+def test_a_camera_that_was_unplugged_is_opened_again_by_the_session(app, cameras):  # noqa: F811
+    switch_on("vision_enabled")
+    app.show(TestScreen)
+    wait_until(app, lambda: app._screen._streams)
+    app._screen._check_employee("1234")
+    app._screen._start_session("A1")
+    inspector, picture = app._screen._engine.cameras, cameras.pictures.pop(0)
+    wait_until(app, lambda: not inspector.stream("cam1").is_alive(), seconds=15)
+    cameras.pictures[0] = picture
+    inspector._reopen_if_lost("cam1")
+    assert inspector.stream("cam1").is_alive()
 
 
 def test_a_station_without_cameras_does_not_load_opencv():
