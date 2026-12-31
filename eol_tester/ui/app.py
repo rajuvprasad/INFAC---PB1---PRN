@@ -13,6 +13,7 @@ from PIL import Image
 from .. import db
 from ..context import AppContext
 from . import theme
+from .curtain import Borders, Curtain
 from .widgets import photo
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -86,6 +87,8 @@ class App(tk.Tk):
         )
         self.content = ttk.Frame(self)
         self.content.pack(fill="both", expand=True)
+        self.curtain = Curtain(self, self.content)
+        self._borders = Borders(self)
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     def _show_time(self) -> None:
@@ -104,8 +107,9 @@ class App(tk.Tk):
         self._fills_screen = True
 
     def _switch_borders(self) -> None:
-        has_borders = bool(self.attributes("-fullscreen"))
-        self.attributes("-fullscreen", not has_borders)
+        self.curtain.close()
+        has_borders = not self._borders.are_shown
+        self._borders.show(has_borders)
         if self._screen and not self._screen.has_borders:
             self._fills_screen = not has_borders  # the next screens do the same
 
@@ -113,13 +117,12 @@ class App(tk.Tk):
         if self._screen:
             if not self._screen.can_leave():
                 return
+            self.curtain.close()
             self._screen.destroy()
             self._screen = None
         self._title.configure(text=screen_class.title or "End of line tester")
         self._machine.configure(text=self.context.config.machine_id or "not set")
-        full_screen = self._fills_screen and not screen_class.has_borders
-        if bool(self.attributes("-fullscreen")) != full_screen:
-            self.attributes("-fullscreen", full_screen)
+        self._borders.show(screen_class.has_borders or not self._fills_screen)
         try:
             self._screen = screen_class(self)
             self._screen.pack(fill="both", expand=True)
@@ -143,6 +146,12 @@ class App(tk.Tk):
             return
         if self._screen is None or self._screen.can_leave():
             self.destroy()
+
+    def destroy(self) -> None:
+        if self.curtain:
+            self.curtain.remove()
+            self.curtain = None
+        super().destroy()
 
     def report_callback_exception(self, kind, error, trace) -> None:
         """Tell the operator about unexpected errors instead of failing silently."""

@@ -239,7 +239,6 @@ def test_the_tables_fit_the_smallest_window(app, cameras):  # noqa: F811
     from eol_tester.ui.vision.page import VisionSettingsScreen
 
     app.show(VisionSettingsScreen)
-    app.attributes("-fullscreen", False)
     app.state("normal")
     app.geometry("1180x700")
     page = Dialog(app._screen)

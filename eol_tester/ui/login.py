@@ -43,6 +43,12 @@ class LoginPage(ttk.Frame):
         else:
             self._build_explanation(form)
 
+    def destroy(self) -> None:
+        curtain = self.winfo_toplevel().curtain
+        if curtain:  # None when the application is being closed
+            curtain.close()  # until the page behind the login is there
+        super().destroy()
+
     # ----- layout -----
 
     @staticmethod

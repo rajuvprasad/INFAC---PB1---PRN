@@ -134,7 +134,7 @@ def test_only_the_main_menu_has_borders(app):
     def fills_the_screen():
         app.update()
         size = app.winfo_width(), app.winfo_height()
-        return bool(app.attributes("-fullscreen")) and size == (app.winfo_screenwidth(), app.winfo_screenheight())
+        return not app._borders.are_shown and size == (app.winfo_screenwidth(), app.winfo_screenheight())
 
     app.fill_screen()
     app.show_home()
