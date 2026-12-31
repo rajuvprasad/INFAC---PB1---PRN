@@ -114,6 +114,8 @@ def setup(root: tk.Tk) -> None:
     style.configure("TNotebook", background=BACKGROUND, bordercolor=BACKGROUND, lightcolor=BACKGROUND,
                     darkcolor=BACKGROUND, tabmargins=0)  # fmt: skip
     shapes.add_check_box(root, fill=SURFACE, line="#8f9ba7", ticked=ACCENT, off_line="#c4ccd4", off_fill="#e9edf1")
+    shapes.add_slider(root, groove="#c9d2da", knob=ACCENT, hover=INK, off="#b4bdc6")
+    style.configure("Horizontal.Card.TScale", background=SURFACE)
     shapes.add_tabs(root, fill=BACKGROUND, hover="#e0e7ee", line=LINE, chosen=ACCENT)
     style.configure("TNotebook.Tab", padding=(18, 9), font="EolBold", foreground=MUTED, background=BACKGROUND)
     style.map("TNotebook.Tab", foreground=[("selected", ACCENT)], background=[("selected", BACKGROUND)],

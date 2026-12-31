@@ -312,7 +312,7 @@ def open_camera_dialog(parent, source, title, picture=False):
             if auto_var is not None:
                 ttk.Checkbutton(head, text="Auto", variable=auto_var, command=_on_picture,
                                 style="Card.TCheckbutton").pack(side="right", padx=(0, 8))
-            scale = ttk.Scale(pb, from_=lo, to=hi, orient="horizontal", variable=var,
+            scale = ttk.Scale(pb, style="Card.TScale", from_=lo, to=hi, orient="horizontal", variable=var,
                               command=_on_picture)
             scale.pack(fill="x", pady=(3, 10))
             pic_rows[name] = (value, scale)

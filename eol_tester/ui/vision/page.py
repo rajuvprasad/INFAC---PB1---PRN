@@ -503,7 +503,7 @@ def render(parent):
                           font=(MONO, 14, "bold"))
         th_val.pack(side="right")
 
-        scale = ttk.Scale(ib, from_=0.40, to=0.99, orient="horizontal",
+        scale = ttk.Scale(ib, style="Card.TScale", from_=0.40, to=0.99, orient="horizontal",
                           variable=thresh_var)
         scale.pack(fill="x", pady=(6, 2))
 

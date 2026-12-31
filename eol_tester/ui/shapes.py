@@ -187,6 +187,36 @@ def add_check_box(root: tk.Misc, *, fill: str, line: str, ticked: str, off_line:
     style.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": parts})])
 
 
+def add_slider(root: tk.Misc, *, groove: str, knob: str, hover: str, off: str) -> None:
+    """A thin line with a round knob. ttk moves the knob by its name, which has to end in "slider"."""
+
+    def line(name: str, colour: str) -> str:
+        image, draw = blank(20, 20)
+        draw.rounded_rectangle((0, 8 * SMOOTH, image.width - 1, 12 * SMOOTH - 1), 2 * SMOOTH, fill=colour)
+        return register(root, name, image)
+
+    def round_knob(name: str, colour: str) -> str:
+        image, draw = blank(18, 18)
+        draw.ellipse((0, 0, image.width - 1, image.height - 1), fill=colour)
+        inner = 5.5 * SMOOTH
+        draw.ellipse((inner, inner, image.width - 1 - inner, image.height - 1 - inner), fill="#ffffff")
+        return register(root, name, image)
+
+    style = ttk.Style(root)
+    style.element_create("Line.Scale.trough", "image", line("Line.Scale.trough", groove), border=(4, 0), padding=0, sticky="ew")
+    style.element_create(
+        "Line.Scale.slider",
+        "image",
+        round_knob("Line.Scale.slider", knob),
+        ("disabled", round_knob("Line.Scale.slider.off", off)),
+        ("active", round_knob("Line.Scale.slider.hover", hover)),
+        sticky="",
+    )
+    slider = ("Line.Scale.slider", {"side": "left", "sticky": ""})
+    for name in ("Horizontal.TScale", "Horizontal.Card.TScale"):
+        style.layout(name, [("Line.Scale.trough", {"sticky": "nswe", "children": [slider]})])
+
+
 def add_tabs(root: tk.Misc, *, fill: str, hover: str, line: str, chosen: str) -> None:
     """Flat tabs. The open one is underlined."""
 

@@ -47,8 +47,6 @@ def setup(master: tk.Misc) -> None:
             pressed="#f5d5d5", off_fill="#e9edf1", off_text="#98a2ac", off_line=theme.LINE, focus=theme.BAD,
             behind=SURFACE,
         )  # fmt: skip
-    style.configure("Horizontal.TScale", background=ACCENT_FILL, troughcolor=SUBTLE, bordercolor=BORDER)
-    style.map("Horizontal.TScale", background=[("disabled", BORDER), ("active", ACCENT)])
     for name, background in (("Page.TCheckbutton", APP_BG), ("Card.TCheckbutton", SURFACE)):
         style.configure(name, background=background)
         style.map(name, background=[("active", background)])
