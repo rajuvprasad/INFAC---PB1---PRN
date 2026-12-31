@@ -142,8 +142,9 @@ for it: check with the PLC programmer that both coils are free.
 **Files.** Everything is kept in `vision_data/` beside `config.ini`, and Git ignores it: the settings, the
 taught parts (`vision_models/`), and the pictures of the last 30 days (`vision_captures/`). Back it up
 together with `config.ini`. The formats are those of the EOL_TESTER application, so its
-`vision_config.json`, `camera_cfg.ini` and `vision_models/` can be copied here. A smaller picture of every cable is
-stored with its result in MySQL and shown in **Work data**.
+`vision_config.json`, `camera_cfg.ini` and `vision_models/` can be copied here. A smaller picture
+of every cable is stored with its result in MySQL. **Work data** shows it in the frames of camera 1 and
+camera 2.
 
 ## Importing the Access data
 

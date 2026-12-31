@@ -1,13 +1,15 @@
 """The building blocks of the pages, and what the pages show with them."""
 
+import io
 from datetime import date, datetime
 from tkinter import ttk
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from eol_tester.domain import DEVICES, Spec, SpecResult
-from eol_tester.ui import theme
+from eol_tester.ui import pictures, theme
 from eol_tester.ui.chart import HourChart, LineChart, _curve
 from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.manual import ManualScreen
@@ -149,6 +151,54 @@ def test_work_data_counts_the_results_and_marks_the_bad_ones(app):
     screen._part.set("CBL-2002")
     screen._search()
     assert screen._totals.text == "Tested 0   OK 0   NG 0   Share OK 0" and not tree.get_children()
+
+
+def test_work_data_always_has_a_frame_for_each_camera(app, monkeypatch):
+    data = io.BytesIO()
+    Image.new("RGB", (800, 450), "#808080").save(data, "WEBP")
+    records = app.context.records
+    common = dict(machine_id="PB1", part_number="CBL-1001", readings={}, employee_code="1234", when=datetime.now())
+    seen = records.save_ng(**common, camera="NG")
+    records.save_picture(seen, "CAM1", data.getvalue())
+    records.save_picture(seen, "CAM2", b"not a picture")
+    records.save_ok(**common, camera="PASS", camera_2="PASS")
+
+    app.geometry("1180x700+0+0")
+    app.show(WorkDataScreen)
+    screen, tree = app._screen, app._screen._table.tree
+    first, second = frames = list(screen._pictures._frames.values())
+
+    def shown():
+        app.update()
+        return [(frame._strip.cget("text"), frame._picture.cget("text")) for frame in frames]
+
+    opened = []
+    monkeypatch.setattr(pictures, "open_picture", lambda _, title, data: opened.append((title, len(data))))
+    assert [frame.cget("text") for frame in frames] == ["CAMERA 1", "CAMERA 2"]
+    assert shown() == [("", "Click a result")] * 2
+    first._picture.event_generate("<Button-1>")
+    assert not opened
+
+    tree.selection_set(tree.get_children()[0])
+    assert shown() == [("NG", ""), ("NOT CHECKED", "The picture\ncannot be read")]
+    assert first._strip.cget("background") == theme.BAD
+    for frame in frames:
+        assert frame.winfo_height() > 120 and frame._strip.winfo_ismapped()
+        assert frame.winfo_rooty() + frame.winfo_height() <= app.content.winfo_rooty() + app.content.winfo_height()
+    small = first._photo.width()
+    first._picture.event_generate("<Button-1>")
+    second._picture.event_generate("<Button-1>")
+    assert opened == [("No 1   NG  -  CAMERA 1", len(data.getvalue()))]
+    app.geometry("1500x840")
+    app.update()
+    app.update()
+    assert first._photo.width() > small, "the picture grows with the window"
+
+    tree.selection_set(tree.get_children()[1])
+    assert shown() == [("PASS", "No picture")] * 2, "nothing is left of the cable before"
+    assert first._photo is None and first._strip.cget("background") == theme.GOOD
+    screen._search()
+    assert shown() == [("", "Click a result")] * 2
 
 
 def test_the_tiles_of_the_main_menu(app):

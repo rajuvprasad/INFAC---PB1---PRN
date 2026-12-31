@@ -47,6 +47,7 @@ class WorkDataScreen(Screen):
         )
         self._table.grid(row=0, column=0, sticky="nsew")
         self._pictures = PicturePanel(results)
+        self._pictures.grid(row=0, column=1, sticky="ns")
 
     def on_show(self) -> None:
         self._search()
@@ -124,15 +125,16 @@ class WorkDataScreen(Screen):
             ("NG", bad, theme.BAD),
             ("Share OK", share, theme.INK),
         )
-        self._pictures.grid_remove()
+        self._pictures.clear()
 
     def _show_pictures(self, index: int) -> None:
-        """What the cameras saw. The panel only takes its space once there is something to show."""
+        """What the cameras saw of this cable, and their verdicts."""
         row = self._rows[index]
-        pictures = self.context.records.pictures(row["ID"])
-        if pictures or self._pictures.winfo_ismapped():
-            self._pictures.show(row["TD_TRACEABILITY_CODE"] or f"Cable {index + 1}", pictures)
-            self._pictures.grid(row=0, column=1, sticky="ns")
+        self._pictures.show(
+            f"No {index + 1}   {row['TD_TRACEABILITY_CODE'] or row['TD_OVERALL_STATUS']}",
+            {camera: row[camera] for camera in PicturePanel.CAMERAS},
+            self.context.records.pictures(row["ID"]),
+        )
 
     def _export(self) -> None:
         if not self._rows:

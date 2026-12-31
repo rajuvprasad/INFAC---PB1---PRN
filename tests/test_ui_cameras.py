@@ -95,8 +95,11 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
     ]  # fmt: skip
     table = app._screen._table.tree
     table.selection_set(table.get_children()[0])
-    wait_until(app, lambda: app._screen._pictures.winfo_ismapped())
-    assert len(app._screen._pictures._photos) == 2, "also of the camera that checks nothing here"
+    frames = app._screen._pictures._frames
+    wait_until(app, lambda: frames["CAM1"]._photo and frames["CAM2"]._photo)
+    assert [frame._strip.cget("text") for frame in frames.values()] == ["PASS", "NOT CHECKED"], (
+        "there is also a picture of the camera that checks nothing here"
+    )
     wait_until(app, lambda: app.context.records.pictures(rows(app)[1]["ID"]))
 
 

@@ -13,32 +13,19 @@ from . import theme
 COLOURS = {"PASS": theme.GOOD, "NG": theme.BAD, "ERROR": theme.WARNING}
 
 
-class CameraView(tk.LabelFrame):
-    """A frame that is always there: a camera's live picture, its verdict, and what each check found.
+class CameraFrame(tk.LabelFrame):
+    """The frame of a camera, on every page the same: a picture, the verdict under it, and `lines`
+    for what was found."""
 
-    A picture that was judged stays on screen until the next cable, so the operator can see
-    what was found.
-    """
-
-    REFRESH_MS = 80
-    REST = 4  # times as long as drawing took, so that a slow computer keeps time for the test
-    LINES = 3  # as many as a camera has checks; always there, so that nothing moves
-
-    def __init__(self, parent: tk.Misc, name: str, stream: Callable[[], Any]):
+    def __init__(self, parent: tk.Misc, name: str, lines: int = 0):
         super().__init__(
             parent, text=name, background=theme.BACKGROUND, foreground=theme.INK, font="EolHead",
             borderwidth=1, relief="groove", padx=5, pady=4,
         )  # fmt: skip
-        self._checks: list[str] = []
-        self._stream = stream
-        self._note = "Camera off"  # instead of a picture
-        self._held: Any = None
-        self._drawn: tuple[int, int, int] | None = None  # the frame on screen and its size
-        self._photo: tk.PhotoImage | None = None
-
+        self._photo: tk.PhotoImage | None = None  # Tk shows an image only while something refers to it
         self._lines = [
             tk.Label(self, background=theme.SURFACE, font="EolTiny", anchor="w", padx=4, pady=0, bd=0, width=1)
-            for _ in range(self.LINES)
+            for _ in range(lines)
         ]
         for line in reversed(self._lines):  # from the bottom, so the picture gives way on a small screen
             line.pack(side="bottom", fill="x")
@@ -50,6 +37,29 @@ class CameraView(tk.LabelFrame):
         self._picture = tk.Label(self._box, background="black", foreground="#a0a0a0", font="EolHead")
         self._picture.pack(fill="both", expand=True)
 
+    def _set_strip(self, text: str, colour: str) -> None:
+        self._strip.configure(text=text, background=colour)
+
+
+class CameraView(CameraFrame):
+    """A frame that is always there: a camera's live picture, its verdict, and what each check found.
+
+    A picture that was judged stays on screen until the next cable, so the operator can see
+    what was found.
+    """
+
+    REFRESH_MS = 80
+    REST = 4  # times as long as drawing took, so that a slow computer keeps time for the test
+    LINES = 3  # as many as a camera has checks; always there, so that nothing moves
+
+    def __init__(self, parent: tk.Misc, name: str, stream: Callable[[], Any]):
+        super().__init__(parent, name, self.LINES)
+        self._checks: list[str] = []
+        self._stream = stream
+        self._note = "Camera off"  # instead of a picture
+        self._held: Any = None
+        self._drawn: tuple[int, int, int] | None = None  # the frame on screen and its size
+
         self.show_idle(is_on=False, is_set_up=False)
         self._timer = self.after(self.REFRESH_MS, self._refresh)
         self.bind("<Destroy>", lambda _: self.after_cancel(self._timer))
@@ -57,9 +67,6 @@ class CameraView(tk.LabelFrame):
     def set_picture_height(self, height: int) -> None:
         """The least it takes. It gets more if there is more beside it."""
         self._box.configure(height=height)
-
-    def _set_strip(self, text: str, colour: str) -> None:
-        self._strip.configure(text=text, background=colour)
 
     def _set_lines(self, *texts: str, colour: str = theme.MUTED) -> None:
         for line, text in zip(self._lines, [*texts, "", "", ""]):

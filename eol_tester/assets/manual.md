@@ -107,7 +107,7 @@ If the problem stays, click **Support** in the main menu. The page shows whom to
 
 Shows all test results. Choose the dates, the part and the result, and click **Search**. The boxes at the top count the results in the list, and give the share that is OK. Cables that failed are red. **Export CSV** saves the list in a file that Excel can open.
 
-Click a result to see the pictures the cameras took of that cable. Click a picture to see it large.
+The two frames beside the list are for camera 1 and camera 2. Click a result to see the pictures they took of that cable, and their verdicts. Click a picture to see it large. **No picture** means that none is stored, for example because the camera was off.
 
 **Archive** moves old results from the database to a file in the folder *Archive Data* on the desktop. Choose how many days to keep, click **Archive** and log in. The results are deleted from the database only after the file is written. Their pictures are deleted with them.
 
