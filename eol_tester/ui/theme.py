@@ -41,6 +41,7 @@ def setup(root: tk.Tk) -> None:
         ("EolSmall", 10, "normal"),
         ("EolBold", 11, "bold"),
         ("EolHead", 10, "bold"),
+        ("EolCard", 12, "bold"),
         ("EolLarge", 15, "bold"),
         ("EolTitle", 20, "bold"),
         ("EolField", 13, "normal"),
@@ -52,12 +53,14 @@ def setup(root: tk.Tk) -> None:
     style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(".", background=BACKGROUND, foreground=INK, bordercolor=LINE, font="TkDefaultFont")
-    style.configure("Card.TFrame", background=SURFACE)
-    style.configure("TLabelframe", background=BACKGROUND, bordercolor=LINE, relief="solid")
-    style.configure("TLabelframe.Label", background=BACKGROUND, foreground=MUTED, font="EolBold")
+    shapes.add_card(root, "Card.TFrame", fill=SURFACE, line=LINE, behind=BACKGROUND)
+    style.configure("Body.TFrame", background=SURFACE)
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Bold.TLabel", font="EolBold")
     style.configure("Heading.TLabel", font="EolLarge")
+    for name in ("TLabel", "Muted.TLabel", "Bold.TLabel", "Heading.TLabel"):
+        style.configure(f"Card.{name}", background=SURFACE)
+    style.configure("Card.Title.TLabel", background=SURFACE, font="EolCard")
     style.configure("Header.TFrame", background=SURFACE)
     style.configure("Header.TLabel", background=SURFACE, font="EolTitle")
     style.configure("Caption.TLabel", background=SURFACE, foreground=MUTED)

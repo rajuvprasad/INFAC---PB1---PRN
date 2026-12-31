@@ -30,6 +30,7 @@ class Screen(ttk.Frame):
     """Base class for everything shown between the header and the footer."""
 
     title = ""
+    about = ""  # one line on what the page is for
     has_way_back = True  # to the main menu
     has_borders = False  # those of the window, with its title and X; the others fill the screen
 
@@ -148,6 +149,17 @@ class App(tk.Tk):
         traceback.print_exception(kind, error, trace)
         title = "Database error" if isinstance(error, db.Error) else "Unexpected error"
         messagebox.showerror(title, str(error) or kind.__name__, parent=self)
+
+
+class PageBar(ttk.Frame):
+    """The top of a page: the way back, what the page is for, and room for its buttons on the right."""
+
+    def __init__(self, screen: Screen):
+        super().__init__(screen)
+        self.pack(fill="x", pady=(0, 10))
+        add_back_button(screen, self).pack(side="left")
+        if screen.about:
+            ttk.Label(self, text=screen.about, style="Muted.TLabel").pack(side="left", padx=14)
 
 
 def add_back_button(screen: Screen, parent: tk.Misc) -> ttk.Button:

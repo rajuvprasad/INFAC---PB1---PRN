@@ -125,6 +125,15 @@ def add_fields(
     style.layout("TCombobox", [("Field.box", {"sticky": "nswe", "children": choice})])
 
 
+def add_card(root: tk.Misc, style_name: str, *, fill: str, line: str, behind: str) -> None:
+    """A frame that is a rounded panel."""
+    style = ttk.Style(root)
+    element = f"{style_name}.box"
+    picture = _box(root, element, fill, line, behind=behind, radius=7, size=(24, 160), widen=376)
+    style.element_create(element, "image", picture, border=9, padding=0, **NO_MINIMUM, sticky="nswe")
+    style.layout(style_name, [(element, {"sticky": "nswe"})])
+
+
 def add_check_box(root: tk.Misc, *, fill: str, line: str, ticked: str, off_line: str, off_fill: str) -> None:
     """A square that is filled and gets a tick when it is on."""
 

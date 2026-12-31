@@ -33,6 +33,20 @@ class Column:
     anchor: str = "center"
 
 
+class Card(ttk.Frame):
+    """A white panel with a heading. Fill its `body`: a white frame, for the styles that begin with "Card."."""
+
+    def __init__(self, parent: tk.Misc, title: str, note: str = ""):
+        super().__init__(parent, style="Card.TFrame", padding=(16, 11, 16, 14))
+        self.head = ttk.Frame(self, style="Body.TFrame")
+        self.head.pack(fill="x", pady=(0, 8))
+        ttk.Label(self.head, text=title, style="Card.Title.TLabel").pack(side="left")
+        if note:
+            ttk.Label(self.head, text=note, style="Card.Muted.TLabel").pack(side="left", padx=(12, 0))
+        self.body = ttk.Frame(self, style="Body.TFrame")
+        self.body.pack(fill="both", expand=True)
+
+
 class AutoScrollbar(ttk.Scrollbar):
     """Only there while there is something to scroll. Place it with grid()."""
 
@@ -379,9 +393,10 @@ def frame_photo(master: tk.Misc | None, picture: Any) -> tk.PhotoImage:
     return tk.PhotoImage(master=master, data=header + picture.tobytes(), format="ppm")
 
 
-def labelled(parent: tk.Misc, text: str, row: int, column: int = 0) -> None:
+def labelled(parent: ttk.Frame, text: str, row: int, column: int = 0) -> None:
     """A right-aligned caption for the widget in the next grid column."""
-    ttk.Label(parent, text=text, style="Muted.TLabel").grid(
+    on_card = str(parent.cget("style")) == "Body.TFrame"
+    ttk.Label(parent, text=text, style="Card.Muted.TLabel" if on_card else "Muted.TLabel").grid(
         row=row, column=column, sticky="e", padx=(8, 8), pady=9
     )
 
