@@ -4,13 +4,14 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from ..data.employees import Employee
-from .app import App, Screen, add_back_button
+from .app import App, PageBar, Screen
 from .login import ask_login
-from .widgets import Column, Table, confirm, labelled, set_enabled
+from .widgets import Card, Column, Table, confirm, labelled, set_enabled
 
 
 class AdminScreen(Screen):
     title = "Admin"
+    about = "Set up this station, and the people who can log in."
 
     def __init__(self, app: App):
         super().__init__(app)
@@ -29,12 +30,10 @@ class AdminScreen(Screen):
     # ----- station -----
 
     def _build_station(self) -> None:
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
-
-        box = ttk.LabelFrame(self, text="STATION", padding=12)
-        box.pack(fill="x", pady=(0, 10))
+        PageBar(self)
+        card = Card(self, "Station", "Testing is locked until the machine ID and both folders are set.")
+        card.pack(fill="x", pady=(0, 12))
+        box = card.body
         box.columnconfigure(1, weight=1)
         config = self.context.config
 
@@ -95,13 +94,14 @@ class AdminScreen(Screen):
     # ----- employees -----
 
     def _build_employees(self) -> None:
-        box = ttk.LabelFrame(self, text="EMPLOYEES", padding=12)
-        box.pack(fill="both", expand=True)
+        card = Card(self, "Employees", "Click a person to change their details.")
+        card.pack(fill="both", expand=True)
+        box = card.body
         box.columnconfigure(1, weight=1)
         box.rowconfigure(0, weight=1)
 
-        form = ttk.Frame(box)
-        form.grid(row=0, column=0, sticky="n", padx=(0, 16))
+        form = ttk.Frame(box, style="Body.TFrame")
+        form.grid(row=0, column=0, sticky="n", padx=(0, 20))
         self._fields: dict[str, ttk.Entry] = {}
         for row, (key, caption) in enumerate(
             (
@@ -117,16 +117,14 @@ class AdminScreen(Screen):
             entry = ttk.Entry(form, width=28, show="•" if key == "password" else "")
             entry.grid(row=row, column=1)
             self._fields[key] = entry
-        self._password_note = ttk.Label(form, style="Muted.TLabel")
+        self._password_note = ttk.Label(form, style="Card.Muted.TLabel")
         self._password_note.grid(row=6, column=1, sticky="w")
-        buttons = ttk.Frame(form)
-        buttons.grid(row=7, column=0, columnspan=2, pady=12)
-        ttk.Button(buttons, text="New", command=lambda: self._edit(None)).pack(side="left", padx=3)
-        ttk.Button(buttons, text="Save", style="Primary.TButton", command=self._save).pack(
-            side="left", padx=3
-        )
+        buttons = ttk.Frame(form, style="Body.TFrame")
+        buttons.grid(row=7, column=1, sticky="ew", pady=(10, 0))
+        ttk.Button(buttons, text="Save", style="Primary.TButton", command=self._save).pack(side="left")
+        ttk.Button(buttons, text="New", command=lambda: self._edit(None)).pack(side="left", padx=6)
         self._delete_button = ttk.Button(buttons, text="Delete", command=self._delete)
-        self._delete_button.pack(side="left", padx=3)
+        self._delete_button.pack(side="right")
 
         self._table = Table(
             box,
