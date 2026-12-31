@@ -8,6 +8,7 @@ from tkinter import messagebox, ttk
 from .. import db, reports
 from . import theme
 from .app import App, Screen, load_image
+from .widgets import Tile
 
 
 class HomeScreen(Screen):
@@ -19,37 +20,58 @@ class HomeScreen(Screen):
     def __init__(self, app: App):
         super().__init__(app)
         ready = self.context.config.is_station_ready
-        tiles = ttk.Frame(self)
-        tiles.pack(pady=(6, 14))
-        for column, (text, command, needs_setup) in enumerate(
-            (
-                ("Test", self._open_test, True),
-                ("Work data", self._open_work_data, True),
-                ("Lot labels", self._open_lot_labels, False),
-                ("Model settings", self._open_model_settings, True),
-                ("Vision settings", self._open_vision_settings, True),
-                ("Port settings", self._open_ports, True),
-                ("Admin", self._open_admin, False),
-                ("User manual", self._open_manual, False),
-                ("Support", self._show_support, False),
-                ("Exit", self.app.close, False),
-            )
-        ):
-            style = "Primary.TButton" if text == "Test" else "TButton"
-            tile = ttk.Button(tiles, text=text, command=command, style=style, padding=(14, 16))
-            tile.grid(row=0, column=column, padx=4)
-            if needs_setup and not ready:
-                tile.state(["disabled"])
+        self._notice = ttk.Label(self, style="Bold.TLabel", foreground=theme.BAD, wraplength=1000, justify="center")
         if not ready:
-            ttk.Label(
+            tk.Label(
                 self,
                 text="Set the machine ID and both archive folders in Admin to unlock testing.",
-                style="Bold.TLabel",
-            ).pack(pady=(0, 10))
-        self._picture = load_image(self, "welcome.jpg", 1000, 470)
-        self._notice = ttk.Label(self, style="Bold.TLabel", foreground=theme.BAD, wraplength=1000, justify="center")
-        self._welcome = ttk.Label(self, image=self._picture)
-        self._welcome.pack(expand=True)
+                background=theme.BAND, foreground=theme.INK, font="EolBold", pady=9,
+            ).pack(fill="x", pady=(0, 10))  # fmt: skip
+        self._body = ttk.Frame(self)
+        self._body.pack(expand=True, fill="both")
+        self._body.rowconfigure((0, 2), weight=1)  # the tiles stay in the middle of a high window
+        self._body.columnconfigure(1, weight=1)
+
+        tiles = ttk.Frame(self._body)
+        tiles.grid(row=1, column=0, sticky="nsew")
+        tiles.columnconfigure((0, 1, 2), weight=1, uniform="tile", minsize=196)
+        tiles.rowconfigure(0, minsize=104)
+        tiles.rowconfigure((1, 2, 3), weight=1, uniform="tile", minsize=136)
+        self._tiles: dict[str, Tile] = {}
+        for position, (name, about, command, needs_setup) in enumerate(
+            (
+                ("Test", "Test cables, and print their labels", self._open_test, True),
+                ("Work data", "Search and export the results", self._open_work_data, True),
+                ("Lot labels", "Lot size, and printing a label again", self._open_lot_labels, False),
+                ("User manual", "How to work with this machine", self._open_manual, False),
+                ("Model settings", "Parts, limits and pictures", self._open_model_settings, True),
+                ("Vision settings", "Cameras, and teaching the parts", self._open_vision_settings, True),
+                ("Port settings", "Machine and printer connections", self._open_ports, True),
+                ("Admin", "This station and its employees", self._open_admin, False),
+                ("Support", "Whom to call for help", self._show_support, False),
+                ("Exit", "Close the application", self.app.close, False),
+            )
+        ):
+            tile = Tile(tiles, name, about, command, is_main=position == 0)
+            if position == 0:
+                tile.grid(row=0, column=0, columnspan=3, sticky="nsew", padx=5, pady=5)
+            else:
+                row, column = divmod(position - 1, 3)
+                tile.grid(row=row + 1, column=column, sticky="nsew", padx=5, pady=5)
+            tile.set_enabled(ready or not needs_setup)
+            self._tiles[name] = tile
+
+        self._welcome = tk.Label(self._body, background=theme.BACKGROUND, borderwidth=0)
+        self._welcome.grid(row=0, rowspan=3, column=1, sticky="nsew", padx=(20, 0))
+        self._welcome.bind("<Configure>", self._fit_picture)
+
+    def _fit_picture(self, event: tk.Event) -> None:
+        """The picture takes the space beside the tiles."""
+        room = min(event.width, 1280) // 20 * 20, min(event.height, 718) // 20 * 20
+        if room != getattr(self, "_room", None) and min(room) > 100:
+            self._room = room
+            self._picture = load_image(self, "welcome.jpg", *room)
+            self._welcome.configure(image=self._picture)
 
     def on_show(self) -> None:
         self._watch_copy()
@@ -107,7 +129,7 @@ class HomeScreen(Screen):
             text="The old records were not copied to the archive folders. They are still in the database, and the"
             f" copy is tried again at the next start. Check the folders in Admin.\n{HomeScreen._copy_problem}"
         )
-        self._notice.pack(pady=(0, 10), before=self._welcome)
+        self._notice.pack(pady=(0, 10), before=self._body)
 
     # ----- navigation -----
 
