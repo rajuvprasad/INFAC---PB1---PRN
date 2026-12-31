@@ -125,6 +125,36 @@ def add_fields(
     style.layout("TCombobox", [("Field.box", {"sticky": "nswe", "children": choice})])
 
 
+def add_check_box(root: tk.Misc, *, fill: str, line: str, ticked: str, off_line: str, off_fill: str) -> None:
+    """A square that is filled and gets a tick when it is on."""
+
+    def square(name: str, fill: str, line: str, tick: str | None = None) -> str:
+        image, draw = blank(25, 18)  # the rest is the distance to the text
+        end = 18 * SMOOTH - 1
+        draw.rounded_rectangle((0, 0, end, end), 4 * SMOOTH, fill=line)
+        edge = round(1.5 * SMOOTH)
+        draw.rounded_rectangle((edge, edge, end - edge, end - edge), 2.5 * SMOOTH, fill=fill)
+        if tick:
+            points = [(x * SMOOTH, y * SMOOTH) for x, y in ((4.5, 9), (7.7, 12.3), (13.5, 5.7))]
+            draw.line(points, fill=tick, width=2 * SMOOTH, joint="curve")
+        return register(root, name, image)
+
+    style = ttk.Style(root)
+    style.element_create(
+        "Tick.box",
+        "image",
+        square("Tick.box", fill, line),
+        ("disabled", "selected", square("Tick.box.off-on", off_line, off_line, fill)),
+        ("disabled", square("Tick.box.off", off_fill, off_line)),
+        ("selected", square("Tick.box.on", ticked, ticked, fill)),
+        ("active", square("Tick.box.hover", fill, ticked)),
+        sticky="",
+    )
+    label = ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [("Checkbutton.label", {"sticky": "nswe"})]})
+    parts = [("Tick.box", {"side": "left", "sticky": ""}), label]
+    style.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": parts})])
+
+
 def add_tabs(root: tk.Misc, *, fill: str, hover: str, line: str, chosen: str) -> None:
     """Flat tabs. The open one is underlined."""
 

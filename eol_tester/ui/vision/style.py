@@ -49,7 +49,7 @@ def setup(master: tk.Misc) -> None:
     style.configure("Horizontal.TScale", background=ACCENT_FILL, troughcolor=SUBTLE, bordercolor=BORDER)
     style.map("Horizontal.TScale", background=[("disabled", BORDER), ("active", ACCENT)])
     for name, background in (("Page.TCheckbutton", APP_BG), ("Card.TCheckbutton", SURFACE)):
-        style.configure(name, background=background, indicatorbackground=SURFACE, indicatorsize=16)
+        style.configure(name, background=background)
         style.map(name, background=[("active", background)])
 
 
