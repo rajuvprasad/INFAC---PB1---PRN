@@ -141,13 +141,13 @@ class TestScreen(Screen):
         self._spec_table = Table(
             parent,
             [
-                Column("description", "DESCRIPTION", 170, "w"),
-                Column("device", "DEVICE", 65),
-                Column("unit", "UNIT", 55),
-                Column("minimum", "MIN", 70),
-                Column("maximum", "MAX", 70),
+                Column("description", "DESCRIPTION", 150, "w"),
+                Column("device", "DEVICE", 60),
+                Column("unit", "UNIT", 50),
+                Column("minimum", "MIN", 60),
+                Column("maximum", "MAX", 60),
                 Column("actual", "ACTUAL", 80),
-                Column("result", "RESULT", 75),
+                Column("result", "RESULT", 70),
             ],
             height=3,
             style="Spec.Treeview",
@@ -173,9 +173,9 @@ class TestScreen(Screen):
         lot = card.body
         lot.columnconfigure((1, 3), weight=1)
         self._lot_values: dict[str, ttk.Label] = {}
-        for position, name in enumerate(("Lot no.", "Total OK today", "First code", "Last code")):
+        for position, name in enumerate(("Lot no.", "OK today", "First code", "Last code")):
             row, column = divmod(position, 2)
-            ttk.Label(lot, text=name, style="Card.Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(0, 8))
+            ttk.Label(lot, text=name, style="Card.Muted.TLabel").grid(row=row, column=column * 2, sticky="w", padx=(8 * column, 8))
             self._lot_values[name] = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
             self._lot_values[name].grid(row=row, column=column * 2 + 1, sticky="w")
         self._lot_bar = ttk.Progressbar(lot, style="Horizontal.TProgressbar")
@@ -379,7 +379,7 @@ class TestScreen(Screen):
 
     def _show_lot(self, progress) -> None:
         self._lot_values["Lot no."].configure(text=progress.lot_number)
-        self._lot_values["Total OK today"].configure(text=progress.total_today)
+        self._lot_values["OK today"].configure(text=progress.total_today)
         self._lot_values["First code"].configure(text=progress.first_trace_code or "–")
         self._lot_values["Last code"].configure(text=progress.last_trace_code or "–")
         self._lot_bar.configure(maximum=progress.size, value=progress.count)

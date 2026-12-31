@@ -3,6 +3,7 @@
 from datetime import datetime
 
 from eol_tester.ui import theme
+from eol_tester.ui.chart import LineChart
 from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.widgets import Column, Table, Totals
 from eol_tester.ui.work_data import WorkDataScreen
@@ -108,3 +109,22 @@ def test_support_is_shown_until_it_is_closed(app):
     window.focus_force()
     window.event_generate("<Escape>")
     assert not window.winfo_exists()
+
+
+def test_a_chart_draws_the_limits_its_series_share(app):
+    chart = LineChart(app.content, "Length", "mm", ("P1", "P2"), limits=(-5, 5))
+    chart.pack(fill="both", expand=True)
+    chart.load([{"P1": 0.2, "P2": -0.1}, {"P1": 0.3, "P2": 8.0}])
+    app.update()
+
+    def limit_lines():
+        lines = [item for item in chart.find_all() if chart.type(item) == "line"]
+        return [chart._shared_limits, sum(chart.itemcget(item, "dash") != "" for item in lines)]
+
+    assert limit_lines() == [None, 0]
+    chart.show_series(["P1", "P2"], {"P1": (-1.0, 1.0), "P2": (-1.0, 1.0)})
+    assert limit_lines() == [(-1.0, 1.0), 2]
+    chart.show_series(["P1", "P2"], {"P1": (-1.0, 1.0), "P2": (-2.0, 1.0)})
+    assert limit_lines() == [None, 0]
+    chart.show_series(["P2"], {"P1": (-1.0, 1.0), "P2": (-2.0, 20.0)})
+    assert limit_lines() == [(-2.0, 20.0), 2] and chart._scale()[1] >= 20

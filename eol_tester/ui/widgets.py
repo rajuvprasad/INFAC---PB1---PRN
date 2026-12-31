@@ -157,6 +157,7 @@ class Table(ttk.Frame):
         self.tree.tag_configure("good", foreground=theme.GOOD, background=theme.GOOD_SOFT)
         self.tree.tag_configure("bad", foreground=theme.BAD, background=theme.BAD_SOFT)
         self._empty = ttk.Label(self.tree, text=empty, style="Card.Muted.TLabel", justify="center")
+        self.show([])
         if on_select:
             self.tree.bind("<<TreeviewSelect>>", lambda _: self._selected(on_select))
 

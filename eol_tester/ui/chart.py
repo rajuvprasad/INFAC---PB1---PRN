@@ -15,7 +15,7 @@ GRID = "#e6ebf0"
 INK = theme.INK
 MUTED = theme.MUTED
 
-LEFT, RIGHT, TOP, BOTTOM = 46, 14, 28, 20
+LEFT, RIGHT, TOP = 46, 14, 28
 FONT = "EolSmall"
 
 
@@ -89,9 +89,14 @@ class LineChart(tk.Canvas):
         low, high = self._limits or (0.0, 1.0)
         values += self._shared_limits or ()
         low, high = min([low, *values]), max([high, *values])
-        lines = min(max((self.winfo_height() - TOP - BOTTOM) // 20, 1), 4)
+        lines = min(max((self.winfo_height() - TOP - self._bottom) // 20, 1), 4)
         step = _nice_step((high - low) / lines)
         return math.floor(low / step) * step, math.ceil(high / step) * step, step
+
+    @property
+    def _bottom(self) -> int:
+        """The space under the lines. A low chart, beside an alert, goes without the cable numbers."""
+        return 20 if self.winfo_height() >= 80 else 8
 
     def _x(self, index: int) -> float:
         width = self.winfo_width() - LEFT - RIGHT
@@ -99,13 +104,13 @@ class LineChart(tk.Canvas):
 
     def _y(self, value: float) -> float:
         low, high = self._span
-        height = self.winfo_height() - TOP - BOTTOM
+        height = self.winfo_height() - TOP - self._bottom
         return TOP + height * (high - value) / (high - low)
 
     def redraw(self) -> None:
         self.delete("all")
         width, height = self.winfo_width(), self.winfo_height()
-        if width < 120 or height < 80:
+        if width < 120 or height < 50:
             return
         low, high, step = self._scale()
         self._span = low, high
@@ -131,9 +136,10 @@ class LineChart(tk.Canvas):
             self.create_text(width / 2, height / 2, text="No cables tested yet", fill=MUTED, font=FONT)
             return
         last = self._first_number + len(self._points) - 1
-        self.create_text(LEFT, height - 9, text=self._first_number, anchor="w", fill=MUTED, font=FONT)
-        if last > self._first_number:
-            self.create_text(width - RIGHT, height - 9, text=last, anchor="e", fill=MUTED, font=FONT)
+        if self._bottom >= 20:
+            self.create_text(LEFT, height - 9, text=self._first_number, anchor="w", fill=MUTED, font=FONT)
+            if last > self._first_number:
+                self.create_text(width - RIGHT, height - 9, text=last, anchor="e", fill=MUTED, font=FONT)
 
         for name in self._visible:
             self._draw_series(name)
@@ -177,7 +183,7 @@ class LineChart(tk.Canvas):
         index = round((event.x - LEFT) / plot * max(len(self._points) - 1, 1))
         index = min(max(index, 0), len(self._points) - 1)
         x = self._x(index)
-        self.create_line(x, TOP, x, self.winfo_height() - BOTTOM, fill=MUTED, tags="hover")
+        self.create_line(x, TOP, x, self.winfo_height() - self._bottom, fill=MUTED, tags="hover")
         lines = [f"Cable {self._first_number + index}"]
         for name in self._visible:
             value = self._value(self._points[index], name)
