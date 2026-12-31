@@ -26,7 +26,7 @@ def run(context: AppContext) -> None:
         messagebox.showwarning("EOL Tester", "The EOL Tester is already open on this computer.")
         sys.exit(1)
     app = App(context)
-    app.show_full_screen()
+    app.fill_screen()
     app.show_home()
     app.mainloop()
 

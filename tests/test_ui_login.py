@@ -1,4 +1,4 @@
-"""The login page, full screen, and getting back to the main menu when a screen cannot open."""
+"""The login page, the window's borders, and getting back to the main menu when a screen cannot open."""
 
 import tkinter as tk
 from types import SimpleNamespace
@@ -130,12 +130,44 @@ def test_a_screen_that_cannot_open_leads_back_to_the_main_menu(app, monkeypatch)
     assert isinstance(app._screen, HomeScreen) and app._screen.winfo_ismapped()
 
 
-def test_f11_switches_full_screen(app):
+def test_only_the_main_menu_has_borders(app):
+    def fills_the_screen():
+        app.update()
+        size = app.winfo_width(), app.winfo_height()
+        return bool(app.attributes("-fullscreen")) and size == (app.winfo_screenwidth(), app.winfo_screenheight())
+
+    app.fill_screen()
     app.show_home()
-    app.show_full_screen()
-    app.update()
-    assert app.attributes("-fullscreen") and app.winfo_height() == app.winfo_screenheight()
+    assert not fills_the_screen() and app.state() == "zoomed"
+    app.show(WorkDataScreen)
+    assert fills_the_screen()
+    app.show_home()
+    assert not fills_the_screen() and app.state() == "zoomed"
+
+    app.show(WorkDataScreen)
+    app._switch_borders()  # F11
+    assert not fills_the_screen()
+    app.show_home()
+    app.show(WorkDataScreen)
+    assert not fills_the_screen()  # as it was left
+    app._switch_borders()
+    assert fills_the_screen()
+    app.show_home()
     app.focus_force()
     app.event_generate("<F11>")
+    assert fills_the_screen()  # the main menu too, but only this time
+    app.show_home()
+    assert not fills_the_screen()
+
+
+def test_the_size_of_the_main_menu_is_kept(app):
+    app.fill_screen()
+    app.show_home()
+    app.state("normal")
+    app.geometry("1200x720+40+40")
     app.update()
-    assert not app.attributes("-fullscreen")
+    app.show(WorkDataScreen)
+    app.update()
+    app.show_home()
+    app.update()
+    assert app.state() == "normal" and (app.winfo_width(), app.winfo_height()) == (1200, 720)

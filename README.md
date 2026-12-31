@@ -61,10 +61,10 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 
 5. Fill in the [station files](#station-files).
 
-6. Start with `python main.py`. It opens in full screen; F11 switches to a window. In **Admin**, set
-   the machine ID and both archive folders; testing stays locked until then. Set the ports in **Port
-   settings**, the parts in **Model settings**, and the lot size of each part in **Lot labels**. For a
-   station with cameras, see [Cameras](#cameras).
+6. Start with `python main.py`. The main menu is a window, the other pages fill the screen; F11
+   switches between the two. In **Admin**, set the machine ID and both archive folders; testing stays
+   locked until then. Set the ports in **Port settings**, the parts in **Model settings**, and the lot
+   size of each part in **Lot labels**. For a station with cameras, see [Cameras](#cameras).
 
 **When updating an existing installation**, run `pip install -r requirements.txt` and `python db.py`
 again. This adds what is new and keeps all data. The `[database]` section of `config.ini` is no longer

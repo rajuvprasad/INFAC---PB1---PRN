@@ -30,6 +30,7 @@ class Screen(ttk.Frame):
 
     title = ""
     has_way_back = True  # to the main menu
+    has_borders = False  # those of the window, with its title and X; the others fill the screen
 
     def __init__(self, app: App):
         super().__init__(app.content, padding=12)
@@ -55,7 +56,8 @@ class App(tk.Tk):
         theme.setup(self)
         self._screen: Screen | None = None
         self.login: tk.Misc | None = None  # the login page, while a screen waits for it
-        self.bind("<F11>", lambda _: self.show_full_screen(not self.attributes("-fullscreen")))
+        self._fills_screen = False
+        self.bind("<F11>", lambda _: self._switch_borders())
 
         header = ttk.Frame(self, style="Header.TFrame", padding=(14, 6))
         header.pack(fill="x")
@@ -75,8 +77,19 @@ class App(tk.Tk):
         self.content.pack(fill="both", expand=True)
         self.protocol("WM_DELETE_WINDOW", self.close)
 
-    def show_full_screen(self, on: bool = True) -> None:
-        self.attributes("-fullscreen", on)
+    def fill_screen(self) -> None:
+        """From now on use the whole screen. Only screens that has_borders keep the window's."""
+        if self._windowingsystem == "x11":
+            self.attributes("-zoomed", True)
+        else:
+            self.state("zoomed")
+        self._fills_screen = True
+
+    def _switch_borders(self) -> None:
+        has_borders = bool(self.attributes("-fullscreen"))
+        self.attributes("-fullscreen", not has_borders)
+        if self._screen and not self._screen.has_borders:
+            self._fills_screen = not has_borders  # the next screens do the same
 
     def show(self, screen_class: type[Screen]) -> None:
         if self._screen:
@@ -87,6 +100,9 @@ class App(tk.Tk):
         suffix = "   ·   SIMULATION" if self.context.simulated else ""
         self._title.configure(text=(screen_class.title or "EOL (END OF LINE) TESTER") + suffix)
         self._machine.configure(text=self.context.config.machine_id)
+        full_screen = self._fills_screen and not screen_class.has_borders
+        if bool(self.attributes("-fullscreen")) != full_screen:
+            self.attributes("-fullscreen", full_screen)
         try:
             self._screen = screen_class(self)
             self._screen.pack(fill="both", expand=True)

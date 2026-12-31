@@ -2,7 +2,7 @@
 
 ## Start of the day
 
-1. Start the application. The main menu appears in full screen. **F11** switches between full screen and a window. To close the application, click **Exit**.
+1. Start the application. The main menu appears in a window. The other pages fill the whole screen: **Main menu** brings you back, and **F11** shows them in a window too. To close the application, click **Exit** or the X of the window.
 2. If a message says that the **system date** is earlier than the last test, the application closes. Correct the date of the computer, with the Line Supervisor and Line Quality Incharge.
 3. If a message says that the last test was more than two days ago, consult the Line Supervisor and Line Quality Incharge before testing.
 
