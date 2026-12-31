@@ -125,6 +125,31 @@ def add_fields(
     style.layout("TCombobox", [("Field.box", {"sticky": "nswe", "children": choice})])
 
 
+def add_tabs(root: tk.Misc, *, fill: str, hover: str, line: str, chosen: str) -> None:
+    """Flat tabs. The open one is underlined."""
+
+    def tab(name: str, colour: str, line: str, width: int) -> str:
+        image, draw = blank(20, 36)
+        draw.rectangle((0, 0, image.width, image.height), fill=colour)
+        draw.rectangle((0, image.height - width * SMOOTH, image.width, image.height), fill=line)
+        return register(root, name, image, fill, 100)
+
+    style = ttk.Style(root)
+    style.element_create(
+        "Flat.tab",
+        "image",
+        tab("Flat.tab", fill, line, 1),
+        ("selected", tab("Flat.tab.selected", fill, chosen, 3)),
+        ("active", tab("Flat.tab.hover", hover, line, 1)),
+        border=4,
+        padding=0,
+        **NO_MINIMUM,
+        sticky="nswe",
+    )
+    label = ("Notebook.padding", {"sticky": "nswe", "children": [("Notebook.label", {"sticky": ""})]})
+    style.layout("TNotebook.Tab", [("Flat.tab", {"sticky": "nswe", "children": [label]})])
+
+
 def _arrow(root: tk.Misc, name: str, colour: str, behind: str) -> str:
     """A small arrow that points down, with room around it."""
     image, draw = blank(28, 16)

@@ -101,9 +101,12 @@ def setup(root: tk.Tk) -> None:
     style.configure("Compact.Treeview.Heading", padding=(4, 5))
     style.configure("Spec.Treeview", rowheight=28, font="EolBold")
     style.configure("Spec.Treeview.Heading", padding=(4, 5))
-    style.configure("TNotebook", background=BACKGROUND, bordercolor=LINE)
-    style.configure("TNotebook.Tab", padding=(16, 7), background="#dfe5eb")
-    style.map("TNotebook.Tab", background=[("selected", SURFACE)], font=[("selected", "EolBold")])
+    style.configure("TNotebook", background=BACKGROUND, bordercolor=BACKGROUND, lightcolor=BACKGROUND,
+                    darkcolor=BACKGROUND, tabmargins=0)  # fmt: skip
+    shapes.add_tabs(root, fill=BACKGROUND, hover="#e0e7ee", line=LINE, chosen=ACCENT)
+    style.configure("TNotebook.Tab", padding=(18, 9), font="EolBold", foreground=MUTED, background=BACKGROUND)
+    style.map("TNotebook.Tab", foreground=[("selected", ACCENT)], background=[("selected", BACKGROUND)],
+              padding=[], expand=[])  # fmt: skip
     # Slim, without arrows, and not to be seen when there is nothing to scroll.
     for bar, sides in (("Vertical", "ns"), ("Horizontal", "ew")):
         thumb = (f"{bar}.Scrollbar.thumb", {"sticky": "nswe", "expand": True})
