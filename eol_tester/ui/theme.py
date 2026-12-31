@@ -22,6 +22,7 @@ BAD = "#c62828"
 WARNING = "#b86a00"
 OFF = "#8a949e"
 
+SELECTED = "#d4e3f2"
 STRIPE = "#f3f6fa"
 BAND = "#fff7bf"
 
@@ -65,26 +66,31 @@ def setup(root: tk.Tk) -> None:
     style.map("TButton", background=[("disabled", BACKGROUND), ("active", BACKGROUND)])
     shapes.add_button(
         root, "TButton", fill=SURFACE, text=INK, line="#bcc5ce", hover="#e6ebf0", pressed="#d5dce3",
-        off_fill="#e9edf1", off_text="#98a2ac", off_line=LINE, focus=ACCENT,
+        off_fill="#e9edf1", off_text="#98a2ac", off_line=LINE, focus=ACCENT, behind=BACKGROUND,
     )  # fmt: skip
     shapes.add_button(
         root, "Primary.TButton", fill=BRAND, text="#ffffff", line=BRAND, hover=BRAND_DARK, pressed="#7d0c10",
-        off_fill="#dfb9bb", off_text="#ffffff", focus=INK,
+        off_fill="#dfb9bb", off_text="#ffffff", focus=INK, behind=BACKGROUND,
     )  # fmt: skip
 
-    for field in ("TEntry", "TCombobox", "TSpinbox"):
-        style.configure(field, fieldbackground=SURFACE, padding=5, bordercolor=LINE)
-        style.map(field, fieldbackground=[("disabled", BACKGROUND), ("readonly", SURFACE)],
-                  foreground=[("disabled", MUTED)])  # fmt: skip
-    style.configure("Scan.TEntry", padding=8)
+    shapes.add_fields(
+        root, fill=SURFACE, line="#bcc5ce", hover="#8f9ba7", focus=ACCENT, off_fill="#e9edf1", off_line=LINE,
+        arrow=MUTED, off_arrow="#b4bdc6", behind=BACKGROUND,
+    )  # fmt: skip
+    for field in ("TEntry", "TCombobox"):
+        style.configure(field, padding=(8, 6), background=BACKGROUND, selectbackground=SELECTED, selectforeground=INK)
+        style.map(field, foreground=[("disabled", MUTED)], selectbackground=[("readonly", SURFACE)],
+                  background=[("disabled", BACKGROUND)])  # fmt: skip
+    style.configure("TSpinbox", fieldbackground=SURFACE, padding=5, bordercolor="#bcc5ce", arrowcolor=MUTED,
+                    lightcolor=SURFACE, darkcolor=SURFACE, background=SURFACE)  # fmt: skip
+    style.configure("Scan.TEntry", padding=(8, 7))
     for field in ("Login.TEntry", "Login.TCombobox"):
-        style.configure(field, padding=9, arrowsize=24, arrowcolor=MUTED)
-        style.map(field, bordercolor=[("focus", IDLE)], lightcolor=[("focus", IDLE)])
+        style.configure(field, padding=(10, 9))
     style.configure("Login.TButton", padding=(14, 9))
     style.configure("Login.Primary.TButton", padding=(14, 11), font="EolBold")
 
     style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, rowheight=26, bordercolor=LINE)
-    style.map("Treeview", background=[("selected", "#d4e3f2")], foreground=[("selected", INK)])
+    style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
     style.configure("Treeview.Heading", background="#dfe5eb", font="EolBold", padding=5, relief="flat")
     style.configure("Spec.Treeview", rowheight=28, font="EolBold")
     style.configure("TNotebook", background=BACKGROUND, bordercolor=LINE)
@@ -96,4 +102,7 @@ def setup(root: tk.Tk) -> None:
     # The list of a combobox is a classic widget and would follow the system's dark mode.
     root.option_add("*TCombobox*Listbox.background", SURFACE)
     root.option_add("*TCombobox*Listbox.foreground", INK)
+    root.option_add("*TCombobox*Listbox.selectBackground", SELECTED)
+    root.option_add("*TCombobox*Listbox.selectForeground", INK)
+    root.option_add("*TCombobox*Listbox.font", "TkDefaultFont")
     style.configure("Horizontal.TProgressbar", background=GOOD, troughcolor="#dfe5eb", bordercolor=LINE)

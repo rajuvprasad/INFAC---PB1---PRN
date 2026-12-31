@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
 
 from PIL import Image, ImageDraw
@@ -17,35 +18,57 @@ def blank(width: int, height: int) -> tuple[Image.Image, ImageDraw.ImageDraw]:
     return image, ImageDraw.Draw(image)
 
 
-def register(root: tk.Misc, name: str, image: Image.Image) -> str:
-    """Hand over a picture made with blank(), at its real size, and return its name."""
+def register(root: tk.Misc, name: str, image: Image.Image, behind: str | None = None, widen: int = 0) -> str:
+    """Hand over a picture made with blank(), at its real size, and return its name.
+
+    `behind` fills what is transparent. Tk draws such a picture several times faster.
+    `widen` repeats the column in the middle that many times.
+    """
+    image = image.resize((image.width // SMOOTH, image.height // SMOOTH), Image.LANCZOS)
+    if behind:
+        full = Image.new("RGBA", image.size, behind)
+        full.alpha_composite(image)
+        image = full.convert("RGB")
+    if widen:
+        middle, height = image.width // 2, image.height
+        wide = Image.new(image.mode, (image.width + widen, height))
+        wide.paste(image.crop((0, 0, middle, height)), (0, 0))
+        wide.paste(image.crop((middle, 0, middle + 1, height)).resize((widen, height)), (middle, 0))
+        wide.paste(image.crop((middle, 0, image.width, height)), (middle + widen, 0))
+        image = wide
     data = io.BytesIO()
-    image.resize((image.width // SMOOTH, image.height // SMOOTH), Image.LANCZOS).save(data, "PNG")
+    image.save(data, "PNG")
     # Created through Tk directly: a PhotoImage object would delete the picture when collected.
     root.tk.call("image", "create", "photo", name, "-data", data.getvalue())
     return name
 
 
-def box(
-    root: tk.Misc, name: str, fill: str, line: str | None = None, *, width: int = 1, radius: int = 5, size: int = 24
-) -> str:
-    """A rounded box with an outline of the given width."""
-    image, draw = blank(size, size)
-    end = size * SMOOTH - 1
-    draw.rounded_rectangle((0, 0, end, end), radius * SMOOTH, fill=line or fill)
+def _box(
+    root: tk.Misc, name: str, fill: str, line: str | None = None, *, behind: str, width: int = 1, radius: int = 5,
+    size: tuple[int, int] = (20, 34), widen: int = 220,
+) -> str:  # fmt: skip
+    """A rounded box with an outline of the given width, and the colour that is behind its corners.
+
+    ttk repeats the middle of the picture in larger boxes. About the size of a button or a field
+    there is little to repeat, which keeps the screens fast.
+    """
+    image, draw = blank(*size)
+    right, bottom = image.width - 1, image.height - 1
+    draw.rounded_rectangle((0, 0, right, bottom), radius * SMOOTH, fill=line or fill)
     if line:
         edge = width * SMOOTH
-        draw.rounded_rectangle((edge, edge, end - edge, end - edge), (radius - width) * SMOOTH, fill=fill)
-    return register(root, name, image)
+        draw.rounded_rectangle((edge, edge, right - edge, bottom - edge), (radius - width) * SMOOTH, fill=fill)
+    return register(root, name, image, behind, widen)
 
 
 def add_button(
     root: tk.Misc, style_name: str, *, fill: str, text: str, line: str, hover: str, pressed: str,
-    off_fill: str, off_text: str, focus: str, off_line: str | None = None,
+    off_fill: str, off_text: str, focus: str, behind: str, off_line: str | None = None,
 ) -> None:  # fmt: skip
     """A button style. The keyboard focus is shown as a thicker outline."""
     style = ttk.Style(root)
     element = f"{style_name}.box"
+    box = partial(_box, behind=behind)
     style.element_create(
         element,
         "image",
@@ -63,3 +86,45 @@ def add_button(
     style.layout(style_name, [(element, {"sticky": "nswe", "children": [label]})])
     style.configure(style_name, foreground=text)
     style.map(style_name, foreground=[("disabled", off_text)])
+
+
+def add_fields(
+    root: tk.Misc, *, fill: str, line: str, hover: str, focus: str, off_fill: str, off_line: str,
+    arrow: str, off_arrow: str, behind: str,
+) -> None:  # fmt: skip
+    """The boxes of entries and comboboxes. What has the keyboard gets a coloured outline."""
+    style = ttk.Style(root)
+    box = partial(_box, behind=behind)
+    style.element_create(
+        "Field.box",
+        "image",
+        box(root, "Field.box", fill, line),
+        ("disabled", box(root, "Field.box.off", off_fill, off_line)),
+        ("focus", box(root, "Field.box.focus", fill, focus, width=2)),
+        ("active", box(root, "Field.box.hover", fill, hover)),
+        border=7,
+        padding=1,
+        sticky="nswe",
+    )
+    style.element_create(
+        "Field.arrow",
+        "image",
+        _arrow(root, "Field.arrow", arrow, fill),
+        ("disabled", _arrow(root, "Field.arrow.off", off_arrow, off_fill)),
+        sticky="",
+    )
+    text = [("Entry.padding", {"sticky": "nswe", "children": [("Entry.textarea", {"sticky": "nswe"})]})]
+    style.layout("TEntry", [("Field.box", {"sticky": "nswe", "children": text})])
+    choice = [
+        ("Field.arrow", {"side": "right", "sticky": "ns"}),
+        ("Combobox.padding", {"sticky": "nswe", "children": [("Combobox.textarea", {"sticky": "nswe"})]}),
+    ]
+    style.layout("TCombobox", [("Field.box", {"sticky": "nswe", "children": choice})])
+
+
+def _arrow(root: tk.Misc, name: str, colour: str, behind: str) -> str:
+    """A small arrow that points down, with room around it."""
+    image, draw = blank(28, 16)
+    points = [(x * SMOOTH, y * SMOOTH) for x, y in ((9, 6), (13.5, 10.5), (18, 6))]
+    draw.line(points, fill=colour, width=round(1.8 * SMOOTH), joint="curve")
+    return register(root, name, image, behind)

@@ -371,7 +371,7 @@ def frame_photo(master: tk.Misc | None, picture: Any) -> tk.PhotoImage:
 def labelled(parent: tk.Misc, text: str, row: int, column: int = 0) -> None:
     """A right-aligned caption for the widget in the next grid column."""
     ttk.Label(parent, text=text, style="Muted.TLabel").grid(
-        row=row, column=column, sticky="e", padx=(8, 8), pady=5
+        row=row, column=column, sticky="e", padx=(8, 8), pady=9
     )
 
 
