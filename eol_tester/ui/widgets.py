@@ -16,6 +16,7 @@ from typing import Any, Callable, Iterable
 from PIL import Image
 
 from . import theme
+from .icons import icon
 
 
 def confirm(title: str, question: str, parent: tk.Misc) -> bool:
@@ -46,6 +47,53 @@ class Card(ttk.Frame):
             ttk.Label(self.head, text=note, style="Card.Muted.TLabel").pack(side="left", padx=(12, 0))
         self.body = ttk.Frame(self, style="Body.TFrame")
         self.body.pack(fill="both", expand=True)
+
+
+class Tile(ttk.Frame):
+    """A large button: a picture, a name and what it is for. `is_main` makes it wide and red."""
+
+    TEXT_WIDTH = 164
+
+    def __init__(self, parent: tk.Misc, name: str, about: str, command: Callable[[], None], is_main: bool = False):
+        super().__init__(parent, style="Main.Tile.TFrame" if is_main else "Tile.TFrame", padding=(16, 14), takefocus=True)
+        self._command, self._name, self._is_main = command, name, is_main
+        self._icon = tk.Label(self, borderwidth=0)
+        self._caption = tk.Label(self, text=name, font="EolTitle" if is_main else "EolCard", borderwidth=0, pady=0)
+        self._about = tk.Label(self, text=about, font="TkDefaultFont" if is_main else "EolSmall", justify="left",
+                               anchor="nw", borderwidth=0, pady=0)  # fmt: skip
+        self.columnconfigure(1 if is_main else 0, weight=1)
+        if is_main:
+            self.rowconfigure((0, 1), weight=1)
+            self._icon.grid(row=0, column=0, rowspan=2, padx=(6, 18))
+            self._caption.grid(row=0, column=1, sticky="sw")
+            self._about.grid(row=1, column=1, sticky="nw")
+        else:
+            self._icon.grid(row=0, column=0, sticky="w")
+            self._caption.grid(row=1, column=0, sticky="w", pady=(9, 1))
+            self._about.grid(row=2, column=0, sticky="nw")
+            self._about.configure(wraplength=self.TEXT_WIDTH)  # fixed: the tile gets its width from the text
+        for widget in (self, self._icon, self._caption, self._about):
+            widget.bind("<Enter>", lambda _: self.state(["active"]))
+            widget.bind("<Leave>", lambda _: self.state(["!active"]))
+            widget.bind("<Button-1>", lambda _: self.invoke())
+        for key in ("<Return>", "<space>"):
+            self.bind(key, lambda _: self.invoke())
+        self.set_enabled(True)
+
+    def set_enabled(self, enabled: bool) -> None:
+        self.state(["!disabled" if enabled else "disabled"])
+        behind = "#e9edf1" if not enabled else theme.BRAND if self._is_main else theme.SURFACE
+        ink = theme.OFF if not enabled else "#ffffff" if self._is_main else theme.INK
+        muted = theme.OFF if not enabled else "#ffe3e4" if self._is_main else theme.MUTED
+        drawn = theme.OFF if not enabled else "#ffffff" if self._is_main else theme.BRAND
+        self.configure(takefocus=enabled, cursor="hand2" if enabled else "")
+        self._icon.configure(image=icon(self, self._name.lower(), drawn, behind), background=behind)
+        self._caption.configure(background=behind, foreground=ink)
+        self._about.configure(background=behind, foreground=muted)
+
+    def invoke(self) -> None:
+        if not self.instate(["disabled"]):
+            self._command()
 
 
 class AutoScrollbar(ttk.Scrollbar):

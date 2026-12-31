@@ -134,6 +134,29 @@ def add_card(root: tk.Misc, style_name: str, *, fill: str, line: str, behind: st
     style.layout(style_name, [(element, {"sticky": "nswe"})])
 
 
+def add_tile(
+    root: tk.Misc, style_name: str, *, fill: str, line: str, active: str, focus: str, off_fill: str, off_line: str,
+    behind: str,
+) -> None:  # fmt: skip
+    """A panel that can be clicked: its outline shows the mouse and the keyboard focus."""
+    style = ttk.Style(root)
+    element = f"{style_name}.box"
+    box = partial(_box, behind=behind, radius=7, size=(24, 120), widen=200)
+    style.element_create(
+        element,
+        "image",
+        box(root, element, fill, line),
+        ("disabled", box(root, f"{element}.off", off_fill, off_line)),
+        ("active", box(root, f"{element}.active", fill, active, width=2)),
+        ("focus", box(root, f"{element}.focus", fill, focus, width=2)),
+        border=9,
+        padding=0,
+        **NO_MINIMUM,
+        sticky="nswe",
+    )
+    style.layout(style_name, [(element, {"sticky": "nswe"})])
+
+
 def add_check_box(root: tk.Misc, *, fill: str, line: str, ticked: str, off_line: str, off_fill: str) -> None:
     """A square that is filled and gets a tick when it is on."""
 

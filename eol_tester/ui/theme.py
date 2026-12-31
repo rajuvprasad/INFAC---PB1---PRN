@@ -55,6 +55,10 @@ def setup(root: tk.Tk) -> None:
     style.configure(".", background=BACKGROUND, foreground=INK, bordercolor=LINE, font="TkDefaultFont")
     shapes.add_card(root, "Card.TFrame", fill=SURFACE, line=LINE, behind=BACKGROUND)
     style.configure("Body.TFrame", background=SURFACE)
+    shapes.add_tile(root, "Tile.TFrame", fill=SURFACE, line=LINE, active=BRAND, focus=ACCENT, off_fill="#e9edf1",
+                    off_line=LINE, behind=BACKGROUND)  # fmt: skip
+    shapes.add_tile(root, "Main.Tile.TFrame", fill=BRAND, line=BRAND, active=INK, focus=INK, off_fill="#e9edf1",
+                    off_line=LINE, behind=BACKGROUND)  # fmt: skip
     style.configure("Muted.TLabel", foreground=MUTED)
     style.configure("Bold.TLabel", font="EolBold")
     style.configure("Heading.TLabel", font="EolLarge")
