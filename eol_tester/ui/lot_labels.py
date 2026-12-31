@@ -8,6 +8,7 @@ from ..domain import LotLabel, LotSettings
 from ..printing import PrintError
 from ..station_files import StationFileError
 from .app import App, PageBar, Screen
+from .login import ask_login
 from .widgets import Card, Column, DateField, Table, confirm, labelled, set_enabled
 
 
@@ -18,12 +19,19 @@ class LotLabelsScreen(Screen):
     def __init__(self, app: App):
         super().__init__(app)
         self._lots: list[LotLabel] = []
+
+    def on_show(self) -> None:
+        self._user = ask_login(self, self.context.employees, "to open Lot labels")
+        if self._user is None:
+            self.app.after_idle(self.app.show_home)
+            return
         PageBar(self)
         self._build_settings()
         self._build_reprint()
-
-    def on_show(self) -> None:
         self._load_parts()
+
+    def _record(self, action: str, description: str, part: str) -> None:
+        self.context.actions.add(action, description, employee=self._user, part=part)
 
     # ----- settings per part -----
 
@@ -84,7 +92,7 @@ class LotLabelsScreen(Screen):
         self.context.models.save_lot_settings(part, new)
         if old != new:
             before = f"{old.lot_size} with {old.template} → " if old else ""
-            self.context.actions.add("LOT_SIZE_CHANGED", f"{before}{new.lot_size} with {new.template}", part=part)
+            self._record("LOT_SIZE_CHANGED", f"{before}{new.lot_size} with {new.template}", part)
         messagebox.showinfo("Lot label settings", f"Settings for {part} are saved.", parent=self)
 
     # ----- finding and reprinting -----
@@ -154,5 +162,5 @@ class LotLabelsScreen(Screen):
             messagebox.showerror("Print", f"The label did not print: {error}", parent=self)
             return
         self.context.lots.mark_printed(lot)
-        self.context.actions.add("LOT_LABEL_PRINTED", f"Lot {lot.number} of {self._day.value}", part=lot.part_number)
+        self._record("LOT_LABEL_PRINTED", f"Lot {lot.number} of {self._day.value}", lot.part_number)
         self._load_lots()

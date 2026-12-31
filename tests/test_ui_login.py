@@ -1,6 +1,7 @@
 """The login page, the window's borders, and getting back to the main menu when a screen cannot open."""
 
 import tkinter as tk
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +12,8 @@ from eol_tester.data.models import Models
 from eol_tester.ui.admin import AdminScreen
 from eol_tester.ui.home import HomeScreen
 from eol_tester.ui.login import LoginPage
+from eol_tester.ui.lot_labels import LotLabelsScreen
+from eol_tester.ui.port_settings import PortSettingsScreen
 from eol_tester.ui.work_data import WorkDataScreen
 
 from .test_ui import app, dialogs  # noqa: F401 - the fixtures
@@ -104,6 +107,28 @@ def test_cancelling_the_archive_goes_back_to_the_results(app, at_login):
     screen._archive_records()
     app.update()
     assert app._screen is screen and screen.winfo_ismapped()
+
+
+@pytest.mark.parametrize("page_class", [LotLabelsScreen, PortSettingsScreen])
+def test_lot_labels_and_port_settings_need_a_login(app, dialogs, at_login, page_class):
+    app.show_home()
+    at_login(lambda page: page.destroy())
+    app._screen._tiles[page_class.title].invoke()
+    app.update()
+    assert isinstance(app._screen, HomeScreen) and dialogs == [], "back at once, and without a question"
+
+    def work(page):
+        page._password.insert(0, "demo")
+        page._check()
+
+    at_login(work)
+    app._screen._tiles[page_class.title].invoke()
+    app.update()
+    assert isinstance(app._screen, page_class) and app._screen.winfo_ismapped()
+    login = app.context.actions.between(date.today(), date.today())
+    assert [(row["OL_EMPLOYEE_CODE"], row["OL_DESCRIPTION"]) for row in login] == [("demo", f"Open {page_class.title}")]
+    app.show_home()
+    assert isinstance(app._screen, HomeScreen) and dialogs == []
 
 
 def test_the_application_can_be_closed_at_the_login(app, monkeypatch):

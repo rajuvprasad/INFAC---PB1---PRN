@@ -10,7 +10,7 @@ from eol_tester import engine as events
 from eol_tester.config import PortConfig
 from eol_tester.data.tests import TestRecords
 from eol_tester.domain import LotSettings
-from eol_tester.ui import admin, home, model_settings, work_data
+from eol_tester.ui import admin, home, lot_labels, model_settings, port_settings, work_data
 from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.port_settings import PLC, PortSettingsScreen
 from eol_tester.ui.test_console import TestScreen
@@ -210,7 +210,8 @@ def test_changing_the_machine_id_and_a_password(app, dialogs, monkeypatch):
     assert app.context.config.machine_id == "PB2" and app.context.employees.check_password("demo", "changed")
 
 
-def test_changing_the_ports(app, dialogs):
+def test_changing_the_ports(app, dialogs, monkeypatch):
+    monkeypatch.setattr(port_settings, "ask_login", lambda *_: "demo")
     app.show(PortSettingsScreen)
     screen = app._screen
     screen._fields[PLC][0].set("COM7")
@@ -231,7 +232,8 @@ def test_changing_the_ports(app, dialogs):
     assert isinstance(app._screen, home.HomeScreen) and len(dialogs) == asked
 
 
-def test_changing_the_lot_size_and_printing_a_lot_again(app, dialogs, tmp_path):
+def test_changing_the_lot_size_and_printing_a_lot_again(app, dialogs, tmp_path, monkeypatch):
+    monkeypatch.setattr(lot_labels, "ask_login", lambda *_: "demo")
     screen = in_production(app)
     screen._simulate(good=True)
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
@@ -257,6 +259,10 @@ def test_changing_the_lot_size_and_printing_a_lot_again(app, dialogs, tmp_path):
     labels._reprint()
     assert app.context.models.lot_settings("CBL-1001") == LotSettings(old.template, 50)
     assert len(list((tmp_path / "prints").iterdir())) == printed + 1
+    newest = app.context.actions.between(date.today(), date.today())[:2]
+    assert [(row["OL_EMPLOYEE_CODE"], row["OL_ACTION"]) for row in newest] == [
+        ("demo", "LOT_LABEL_PRINTED"), ("demo", "LOT_SIZE_CHANGED"),
+    ]  # fmt: skip
 
 
 def test_archiving_can_be_refused_and_a_failure_is_explained(app, dialogs, monkeypatch, tmp_path):

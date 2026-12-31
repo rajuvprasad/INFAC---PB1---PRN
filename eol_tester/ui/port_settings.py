@@ -15,6 +15,7 @@ from ..hardware.serial_line import SerialLine
 from ..station_files import StationFileError
 from . import theme
 from .app import App, PageBar, Screen
+from .login import ask_login
 from .widgets import AutoScrollbar, Card, confirm, labelled, set_enabled
 
 PLC, LVDT = "PLC", "LVDT"
@@ -30,10 +31,16 @@ class PortSettingsScreen(Screen):
 
     def __init__(self, app: App):
         super().__init__(app)
+        self._user: str | None = None
         self._lines: dict[str, SerialLine] = {}
         self._plc: Plc | None = None
         self._incoming: queue.Queue[str] = queue.Queue()
 
+    def on_show(self) -> None:
+        self._user = ask_login(self, self.context.employees, "to open Port settings")
+        if self._user is None:
+            self.app.after_idle(self.app.show_home)
+            return
         bar = PageBar(self)
         ttk.Button(bar, text="Save settings", style="Primary.TButton", command=self._save).pack(side="right")
         body = ttk.Frame(self)
@@ -42,11 +49,11 @@ class PortSettingsScreen(Screen):
         body.rowconfigure(0, weight=1)
         self._build_ports(body)
         self._build_live_test(body)
-
-    def on_show(self) -> None:
         self._show_incoming()
 
     def can_leave(self) -> bool:
+        if self._user is None:  # nobody logged in, so there is nothing to lose
+            return True
         if self._changes() and not confirm(
             "Port settings", "The changes are not saved yet.\n\nDo you want to leave without saving?", parent=self
         ):
@@ -153,7 +160,7 @@ class PortSettingsScreen(Screen):
         config.lot_printer = self._lot_printer.get().strip()
         config.save()
         if changes:
-            self.context.actions.add("PORTS_CHANGED", changes)
+            self.context.actions.add("PORTS_CHANGED", changes, employee=self._user)
         messagebox.showinfo("Port settings", "The settings are saved.", parent=self)
 
     # ----- live test -----

@@ -115,6 +115,8 @@ The application also copies old results to the two archive folders by itself whe
 
 ## Lot labels
 
+You need a login.
+
 **To print a lot label again:** choose the date and the part, click the lot in the list, and click **Print again**. Lots in red have not been printed. If the label was printed before, destroy the old one, so that no serial is used twice.
 
 **To set the lot size:** choose the part and the label template, enter the lot size, and click **Save**. Every part needs this before it can be tested.
@@ -146,6 +148,8 @@ Teach a part again when the camera or lamp was moved, or when the part itself ha
 
 ## Port settings
 
+You need a login.
+
 Choose the port and baud rate of each device, and the names of the two label printers. Click **Save settings**. If this replaces an earlier setting, the application shows the old and the new one and asks first.
 
 To check the connections, click **Connect**. **Read PLC** shows the state of the machine, and **Read L1** to **Read L4** ask a load cell for its value. Length values appear when the sensors send them. Click **Disconnect** when you are done.
@@ -156,9 +160,9 @@ You need a login.
 
 - **Machine ID**: three characters. The last one is part of every traceability code.
 - **Archive folders**: two different folders for the copies of old results, for example on two different disks.
-- **Employees**: people who can test cables with their employee number, and log in with their password to *Admin*, *App settings*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
+- **Employees**: people who can test cables with their employee number, and log in with their password to *Admin*, *App settings*, *Lot labels*, *Model settings*, *Port settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
 
-The file *EmployeeCodes.txt* in the folder *station_files* can hold more codes, for people who only test cables and must not log in. Whoever must not test any more has to be taken out of both.
+The file *EmployeeCodes.txt* in the folder *station_files* can hold more codes, for people who only test cables and must not log in. They cannot print a lot label again either. Whoever must not test any more has to be taken out of both.
 
 ## App settings
 
@@ -167,5 +171,3 @@ You need a login.
 **Home picture** is the picture beside the buttons of the main menu. Click **Choose picture…** and pick a file. The station keeps its own copy. A wide picture fits best; it is always shown completely. **Use the original** brings the first picture back.
 
 **Login history** lists who logged in and what they did, the newest first: changes of parts, limits, employees, ports, cameras and lot sizes, lot labels that were printed again, archived results, and the start and end of testing each part. Choose the dates, the employee and what to show, and click **Search**. Logins that were refused are red. Click a line to read all of its details below the list.
-
-*Port settings* and *Lot labels* need no login, so their changes are listed without an employee.

@@ -9,8 +9,8 @@ import pytest
 from eol_tester.ui import admin, curtain
 from eol_tester.ui.app import Screen
 from eol_tester.ui.home import HomeScreen
-from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.manual import ManualScreen
+from eol_tester.ui.work_data import WorkDataScreen
 
 from .test_ui import app, dialogs, wait_until  # noqa: F401 - the fixtures
 
@@ -40,7 +40,7 @@ def is_in_view(app):
 def test_the_old_page_stays_in_view_until_the_next_is_finished(pages):
     assert not is_closed(pages) and is_in_view(pages)
     window = pages.wm_frame()
-    pages.show(LotLabelsScreen)
+    pages.show(WorkDataScreen)
     assert is_closed(pages) and not is_in_view(pages)
     wait_until(pages, lambda: not is_closed(pages))
     assert is_in_view(pages) and pages._screen.winfo_viewable()
@@ -73,7 +73,7 @@ def test_a_message_that_comes_while_a_page_opens_is_not_covered(pages):
         pages.after(1500, lambda: (seen.append(is_closed(pages)), answer.set(True)))
         pages.wait_variable(answer)
 
-    pages.show(LotLabelsScreen)
+    pages.show(WorkDataScreen)
     pages.after(1, wait_for_an_answer)
     wait_until(pages, lambda: len(seen) == 2)
     assert seen == [True, False]

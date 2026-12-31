@@ -11,7 +11,6 @@ from PIL import Image
 from eol_tester.domain import DEVICES, Spec, SpecResult
 from eol_tester.ui import pictures, theme
 from eol_tester.ui.chart import HourChart, LineChart, _curve
-from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.manual import ManualScreen
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import Column, DateField, Table, Totals
@@ -206,17 +205,17 @@ def test_the_tiles_of_the_main_menu(app):
     app.update()
     tiles = app._screen._tiles
     assert len(tiles) == 11 and not any(tile.instate(["disabled"]) for tile in tiles.values())
-    tile = tiles["Lot labels"]
+    tile = tiles["Work data"]
     tile._about.event_generate("<Enter>")  # its texts are part of the button
     assert tile.instate(["active"])
     tile._about.event_generate("<Button-1>")
-    assert isinstance(app._screen, LotLabelsScreen)
+    assert isinstance(app._screen, WorkDataScreen)
 
     app.show_home()
-    app._screen._tiles["Lot labels"].focus_force()
+    app._screen._tiles["Work data"].focus_force()
     app.update()
-    app._screen._tiles["Lot labels"].event_generate("<Return>")
-    assert isinstance(app._screen, LotLabelsScreen)
+    app._screen._tiles["Work data"].event_generate("<Return>")
+    assert isinstance(app._screen, WorkDataScreen)
 
 
 @pytest.mark.parametrize("size", ["1180x700+0+0", "1300x700+0+0", "1500x840+0+0"])

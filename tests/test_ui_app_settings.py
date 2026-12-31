@@ -81,7 +81,7 @@ def test_testing_is_recorded(app):
 
 
 def test_changes_are_recorded(app, dialogs, monkeypatch):
-    for page in (admin, model_settings):
+    for page in (admin, lot_labels, model_settings, port_settings):
         monkeypatch.setattr(page, "ask_login", lambda *_: "demo")
     app.show(admin.AdminScreen)
     screen = app._screen
@@ -126,8 +126,8 @@ def test_changes_are_recorded(app, dialogs, monkeypatch):
     assert ("demo", "MACHINE_ID_CHANGED", "", "PB1 → PB2") in recorded
     assert ("demo", "PART_CHANGED", "CBL-1001", "Vendor code: V123 → V9") in recorded
     assert ("demo", "PART_DELETED", "CBL-2002", "Shift and select cable") in recorded
-    assert ("", "PORTS_CHANGED", "", "PLC: none → COM7 at 9600") in recorded
-    assert ("", "LOT_SIZE_CHANGED", "CBL-1001", "3 with lot_label.prn → 12 with lot_label.prn") in recorded
+    assert ("demo", "PORTS_CHANGED", "", "PLC: none → COM7 at 9600") in recorded
+    assert ("demo", "LOT_SIZE_CHANGED", "CBL-1001", "3 with lot_label.prn → 12 with lot_label.prn") in recorded
     assert [entry[1] for entry in recorded].count("PART_CHANGED") == 1
 
 
