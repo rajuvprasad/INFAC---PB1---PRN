@@ -5,10 +5,10 @@ from tkinter import filedialog, messagebox, ttk
 
 from ..domain import DEVICES, Model, SensorLabel, Spec
 from ..station_files import SENSOR_LABEL_COUNT, StationFileError, parse_address
-from .app import App, Screen, add_back_button
+from .app import App, PageBar, Screen
 from .login import ask_login
 from .part_picture import PartPicture, default_position
-from .widgets import Column, Table, confirm, labelled, set_enabled
+from .widgets import Card, Column, Table, confirm, labelled, set_enabled
 
 TEXT_FIELDS = (
     # attribute, caption, maximum length
@@ -53,9 +53,7 @@ class ModelSettingsScreen(Screen):
     # ----- layout -----
 
     def _build(self) -> None:
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", pady=(0, 8))
-        add_back_button(self, bar).pack(side="left")
+        bar = PageBar(self)
         self._heading = ttk.Label(bar, style="Heading.TLabel")
         self._heading.pack(side="left", padx=18)
         self._delete_button = ttk.Button(bar, text="Delete part", command=self._delete)
@@ -76,69 +74,85 @@ class ModelSettingsScreen(Screen):
                 Column("model_name", "NAME", 170, "w"),
             ],
             on_select=self._choose,
+            empty="No parts yet",
         )
         self._parts_table.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
         tabs = ttk.Notebook(body)
         tabs.grid(row=0, column=1, sticky="nsew")
-        for caption, build in (
-            ("Part details", self._build_details),
-            ("Specifications", self._build_specs),
-            ("Sensor labels", self._build_sensors),
+        page = ttk.Frame(tabs, padding=(0, 12, 0, 0))
+        self._build_details(page)
+        tabs.add(page, text="Part details")
+        for caption, note, build in (
+            ("Specifications", "A cable passes when every value is within the normal limits.", self._build_specs),
+            ("Sensor labels", "Drag the labels to their place on the picture.", self._build_sensors),
         ):
-            page = ttk.Frame(tabs, padding=14)
-            build(page)
+            page = ttk.Frame(tabs, padding=(0, 12, 0, 0))
+            card = Card(page, caption, note)
+            card.pack(fill="both", expand=True)
+            build(card.body)
             tabs.add(page, text=caption)
 
     def _build_details(self, page: ttk.Frame) -> None:
-        page.columnconfigure(1, weight=1)
+        page.columnconfigure((0, 1), weight=1, uniform="half")
+        page.rowconfigure(1, weight=1)
+        card = Card(page, "Part", "* must be filled in")
+        card.grid(row=0, column=0, rowspan=2, sticky="nsew", padx=(0, 12))
+        part = card.body
+        part.columnconfigure(1, weight=1)
         self._entries: dict[str, ttk.Entry] = {}
         for row, (key, caption, length) in enumerate(TEXT_FIELDS):
-            labelled(page, caption, row)
+            labelled(part, caption, row)
             check = (self.register(lambda text, n=length: len(text) <= n), "%P")
-            entry = ttk.Entry(page, width=36, validate="key", validatecommand=check)
-            entry.grid(row=row, column=1, sticky="w")
+            entry = ttk.Entry(part, width=20, validate="key", validatecommand=check)
+            entry.grid(row=row, column=1, sticky="ew")
             self._entries[key] = entry
 
-        row = len(TEXT_FIELDS)
-        labelled(page, "PLC address *", row)
-        self._plc_address = ttk.Combobox(page, state="readonly", width=34)
-        self._plc_address.grid(row=row, column=1, sticky="w")
-        labelled(page, "Cable label template *", row + 1)
-        self._template = ttk.Combobox(page, state="readonly", width=34)
-        self._template.grid(row=row + 1, column=1, sticky="w")
-        labelled(page, "Picture *", row + 2)
-        picture = ttk.Frame(page)
-        picture.grid(row=row + 2, column=1, sticky="ew")
-        self._image_path = ttk.Entry(picture)
+        card = Card(page, "Machine and label")
+        card.grid(row=0, column=1, sticky="nsew", pady=(0, 12))
+        machine = card.body
+        machine.columnconfigure(1, weight=1)
+        labelled(machine, "PLC address *", 0)
+        self._plc_address = ttk.Combobox(machine, state="readonly", width=18)
+        self._plc_address.grid(row=0, column=1, sticky="ew")
+        labelled(machine, "Cable label template *", 1)
+        self._template = ttk.Combobox(machine, state="readonly", width=18)
+        self._template.grid(row=1, column=1, sticky="ew")
+        self._file_note = ttk.Label(machine, style="Card.Muted.TLabel", font="EolSmall")
+        self._file_note.grid(row=2, column=0, columnspan=2, sticky="w", padx=8)
+
+        card = Card(page, "Picture *")
+        card.grid(row=1, column=1, sticky="nsew")
+        ttk.Button(card.head, text="Browse…", command=self._pick_image).pack(side="right")
+        self._image_path = ttk.Entry(card.body)
         self._image_path.state(["readonly"])
-        self._image_path.pack(side="left", fill="x", expand=True)
-        ttk.Button(picture, text="Browse…", command=self._pick_image).pack(side="left", padx=(6, 0))
-        self._file_note = ttk.Label(page, style="Muted.TLabel")
-        self._file_note.grid(row=row + 3, column=1, sticky="w", pady=8)
+        self._image_path.pack(side="bottom", fill="x", pady=(8, 0))
+        self._preview = PartPicture(card.body)
+        self._preview.configure(width=260, height=90)
+        self._preview.pack(fill="both", expand=True)
 
     def _build_specs(self, page: ttk.Frame) -> None:
-        form = ttk.Frame(page)
+        form = ttk.Frame(page, style="Body.TFrame")
         form.pack(fill="x", pady=(0, 10))
         self._spec_entries: dict[str, ttk.Entry | ttk.Combobox] = {}
         captions = ("Device", "Description", "Unit", "Master min", "Master max", "Normal min", "Normal max")
         keys = ("device", "description", "unit", *LIMITS)
         for column, (key, caption) in enumerate(zip(keys, captions)):
-            ttk.Label(form, text=caption, style="Muted.TLabel").grid(row=0, column=column, sticky="w", padx=3)
+            ttk.Label(form, text=caption, style="Card.Muted.TLabel").grid(row=0, column=column, sticky="w", padx=3)
             if key == "device":
                 field = ttk.Combobox(form, values=DEVICES, width=5, state="readonly")
             else:
                 field = ttk.Entry(form, width=22 if key == "description" else 9)
             field.grid(row=1, column=column, padx=3)
             self._spec_entries[key] = field
-        actions = ttk.Frame(page)
+        actions = ttk.Frame(page, style="Body.TFrame")
         actions.pack(fill="x", pady=(0, 10))
         ttk.Button(actions, text="Add / replace", command=self._put_spec).pack(side="left", padx=3)
         self._remove_spec_button = ttk.Button(actions, text="Remove", command=self._remove_spec)
         self._remove_spec_button.pack(side="left", padx=3)
         ttk.Label(
             actions,
-            text="L1 - L4 are peak loads, P1 - P4 are lengths. A cable passes within the normal limits.",
-            style="Muted.TLabel",
+            text="L1 - L4 are peak loads, P1 - P4 are lengths.",
+            style="Card.Muted.TLabel",
         ).pack(side="left", padx=10)
         self._spec_table = Table(
             page,
@@ -146,6 +160,7 @@ class ModelSettingsScreen(Screen):
             + [Column(key, key.replace("_", " ").upper(), 100) for key in LIMITS],
             height=8,
             on_select=self._load_spec,
+            empty="Nothing is measured yet.\nFill in the fields above and click Add / replace.",
         )
         self._spec_table.pack(fill="both", expand=True)
 
@@ -155,19 +170,18 @@ class ModelSettingsScreen(Screen):
         page.rowconfigure(2, weight=2)
         self._picture = PartPicture(page, on_move=lambda *_: None)
         self._picture.grid(row=0, column=0, sticky="nsew")
-        form = ttk.Frame(page)
+        form = ttk.Frame(page, style="Body.TFrame")
         form.grid(row=1, column=0, sticky="ew", pady=8)
         ttk.Button(form, text="Reset all", command=self._reset_sensors).pack(side="right", padx=(8, 0))
-        self._sensor_name = ttk.Label(form, style="Bold.TLabel", width=5)
+        self._sensor_name = ttk.Label(form, style="Card.Bold.TLabel", width=5)
         self._sensor_name.pack(side="left")
         self._sensor_texts = {}
         for key, caption in (("on_text", "Text when ON"), ("off_text", "Text when OFF")):
-            ttk.Label(form, text=caption, style="Muted.TLabel").pack(side="left", padx=(8, 4))
+            ttk.Label(form, text=caption, style="Card.Muted.TLabel").pack(side="left", padx=(8, 4))
             entry = ttk.Entry(form, width=16)
             entry.bind("<KeyRelease>", lambda _: self._change_sensor())
             entry.pack(side="left")
             self._sensor_texts[key] = entry
-        ttk.Label(form, text="Drag the labels to place them.", style="Muted.TLabel").pack(side="left", padx=12)
         self._sensor_table = Table(
             page,
             [Column("name", "LABEL", 80), Column("on_text", "ON STATUS", 200), Column("off_text", "OFF STATUS", 200)],
@@ -277,6 +291,7 @@ class ModelSettingsScreen(Screen):
         self._image_path.insert(0, path)
         self._image_path.state(["readonly"])
         self._picture.set_image(path)
+        self._preview.set_image(path)
 
     def _show_specs(self) -> None:
         self._specs.sort(key=lambda spec: DEVICES.index(spec.device))
