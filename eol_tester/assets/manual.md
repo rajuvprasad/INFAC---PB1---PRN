@@ -101,7 +101,7 @@ If the ending label does not print, check the printer and click **Retry**.
 - **Is missing or empty**: a file in the folder *station_files* must be filled in. Ask the person who looks after the computer.
 - **The EOL Tester is already open**: use the window that is open. Only one can run at a time.
 
-If the problem stays, click **Support** in the main menu for contact details.
+If the problem stays, click **Support** in the main menu. The page shows whom to call, the details of this machine, and what to have ready before you call.
 
 ## Work data
 

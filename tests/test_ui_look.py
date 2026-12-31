@@ -180,16 +180,28 @@ def test_what_needs_a_set_up_station_is_locked_before(app):
     assert app._screen is home
 
 
-def test_support_is_shown_until_it_is_closed(app):
+@pytest.mark.parametrize("size", ["1180x700+0+0", "1500x840+0+0"])
+def test_the_support_page(app, size):
+    app.context.config.plc.port = "COM3"
+    app.context.config.database.password = "do-not-show"
+    app.geometry(size)
     app.show_home()
-    app.update()  # a window opened before the app itself is on the screen would be hidden again
-    app._screen._show_support()
-    window = next(child for child in app._screen.winfo_children() if child.winfo_class() == "Toplevel")
+    app._screen._tiles["Support"].invoke()
+    screen = app._screen
     app.update()
-    assert window.winfo_ismapped()
-    window.focus_force()
-    window.event_generate("<Escape>")
-    assert not window.winfo_exists()
+
+    def labels(widget):
+        for child in widget.winfo_children():
+            yield from labels(child)
+            if child.winfo_class() in ("TLabel", "Label"):
+                yield child
+
+    shown = {str(label.cget("text")): label for label in labels(screen)}
+    assert {"+91 99623 44614", "info@iracrat.com", "PB1", "COM3 at 9600", str(app.context.config.path)} <= set(shown)
+    assert not any("do-not-show" in text for text in shown)
+    for label in labels(screen):  # all of it, without scrolling
+        assert label.winfo_height() >= label.winfo_reqheight()
+        assert label.winfo_rooty() + label.winfo_height() <= screen.winfo_rooty() + screen.winfo_height()
 
 
 def texts(chart):

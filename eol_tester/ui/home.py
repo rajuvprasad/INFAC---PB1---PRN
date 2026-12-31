@@ -48,7 +48,7 @@ class HomeScreen(Screen):
                 ("Vision settings", "Cameras, and teaching the parts", self._open_vision_settings, True),
                 ("Port settings", "Machine and printer connections", self._open_ports, True),
                 ("Admin", "This station and its employees", self._open_admin, False),
-                ("Support", "Whom to call for help", self._show_support, False),
+                ("Support", "Whom to call for help", self._open_support, False),
                 ("Exit", "Close the application", self.app.close, False),
             )
         ):
@@ -184,23 +184,7 @@ class HomeScreen(Screen):
 
         self.app.show(ManualScreen)
 
-    def _show_support(self) -> None:
-        window = tk.Toplevel(self, background=theme.SURFACE)
-        window.withdraw()  # until it is in its place
-        window.title("Support")
-        window.transient(self.app)
-        window.resizable(False, False)
-        window.picture = load_image(window, "support.jpg", 574, 290)
-        tk.Label(window, image=window.picture, borderwidth=0).pack(padx=20, pady=(20, 12))
-        tk.Frame(window, background=theme.LINE, height=1).pack(fill="x")
-        close = ttk.Button(window, text="Close", command=window.destroy)
-        close.pack(side="right", padx=20, pady=12)
-        for key in ("<Escape>", "<Return>"):
-            window.bind(key, lambda _: window.destroy())
-        window.update_idletasks()
-        x = self.app.winfo_rootx() + (self.app.winfo_width() - window.winfo_reqwidth()) // 2
-        y = self.app.winfo_rooty() + (self.app.winfo_height() - window.winfo_reqheight()) // 3
-        window.geometry(f"+{max(x, 0)}+{max(y, 0)}")
-        window.deiconify()
-        window.grab_set()
-        close.focus_set()
+    def _open_support(self) -> None:
+        from .support import SupportScreen
+
+        self.app.show(SupportScreen)
