@@ -33,6 +33,17 @@ class Column:
     anchor: str = "center"
 
 
+class AutoScrollbar(ttk.Scrollbar):
+    """Only there while there is something to scroll. Place it with grid()."""
+
+    def set(self, first: str, last: str) -> None:
+        if float(first) <= 0 and float(last) >= 1:
+            self.grid_remove()
+        elif not self.winfo_manager():
+            self.grid()
+        super().set(first, last)
+
+
 class Table(ttk.Frame):
     """A read-only grid. Rows are identified by their position in the list last shown."""
 
@@ -67,12 +78,12 @@ class Table(ttk.Frame):
                 anchor=column.anchor,
                 stretch=not horizontal,
             )
-        bar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
+        bar = AutoScrollbar(self, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
         bar.grid(row=0, column=1, sticky="ns")
         if horizontal:
-            across = ttk.Scrollbar(self, orient="horizontal", command=self.tree.xview)
+            across = AutoScrollbar(self, orient="horizontal", command=self.tree.xview)
             self.tree.configure(xscrollcommand=across.set)
             across.grid(row=1, column=0, sticky="ew")
         self.rowconfigure(0, weight=1)

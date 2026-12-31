@@ -104,9 +104,15 @@ def setup(root: tk.Tk) -> None:
     style.configure("TNotebook", background=BACKGROUND, bordercolor=LINE)
     style.configure("TNotebook.Tab", padding=(16, 7), background="#dfe5eb")
     style.map("TNotebook.Tab", background=[("selected", SURFACE)], font=[("selected", "EolBold")])
-    for bar in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
-        style.configure(bar, background="#c3ccd5", troughcolor=BACKGROUND, bordercolor=LINE, arrowcolor=MUTED)
-        style.map(bar, background=[("disabled", BACKGROUND), ("active", "#aab5c0")])
+    # Slim, without arrows, and not to be seen when there is nothing to scroll.
+    for bar, sides in (("Vertical", "ns"), ("Horizontal", "ew")):
+        thumb = (f"{bar}.Scrollbar.thumb", {"sticky": "nswe", "expand": True})
+        style.layout(f"{bar}.TScrollbar", [(f"{bar}.Scrollbar.trough", {"sticky": sides, "children": [thumb]})])
+        style.configure(f"{bar}.TScrollbar", troughcolor=BACKGROUND, background="#b9c3cd", bordercolor=BACKGROUND,
+                        lightcolor="#b9c3cd", darkcolor="#b9c3cd", gripcount=0, arrowsize=12)  # fmt: skip
+        style.map(f"{bar}.TScrollbar", **{
+            part: [("disabled", BACKGROUND), ("active", "#93a0ad")] for part in ("background", "lightcolor", "darkcolor")
+        })  # fmt: skip
     # The list of a combobox is a classic widget and would follow the system's dark mode.
     root.option_add("*TCombobox*Listbox.background", SURFACE)
     root.option_add("*TCombobox*Listbox.foreground", INK)
