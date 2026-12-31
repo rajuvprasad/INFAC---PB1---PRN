@@ -1,11 +1,13 @@
 """The building blocks of the pages, and what the pages show with them."""
 
-from datetime import datetime
+from datetime import date, datetime
+from tkinter import ttk
 
 from eol_tester.ui import theme
 from eol_tester.ui.chart import LineChart
 from eol_tester.ui.lot_labels import LotLabelsScreen
-from eol_tester.ui.widgets import Column, Table, Totals
+from eol_tester.ui.manual import ManualScreen
+from eol_tester.ui.widgets import Column, DateField, Table, Totals
 from eol_tester.ui.work_data import WorkDataScreen
 
 from .test_ui import app, dialogs  # noqa: F401 - the fixtures
@@ -102,6 +104,7 @@ def test_what_needs_a_set_up_station_is_locked_before(app):
 
 def test_support_is_shown_until_it_is_closed(app):
     app.show_home()
+    app.update()  # a window opened before the app itself is on the screen would be hidden again
     app._screen._show_support()
     window = next(child for child in app._screen.winfo_children() if child.winfo_class() == "Toplevel")
     app.update()
@@ -128,3 +131,47 @@ def test_a_chart_draws_the_limits_its_series_share(app):
     assert limit_lines() == [None, 0]
     chart.show_series(["P2"], {"P1": (-1.0, 1.0), "P2": (-2.0, 20.0)})
     assert limit_lines() == [(-2.0, 20.0), 2] and chart._scale()[1] >= 20
+
+
+def test_the_knob_of_a_slider_is_where_its_value_is(app):
+    for style in ("TScale", "Card.TScale"):
+        slider = ttk.Scale(app.content, from_=0, to=1, value=0.7, length=300, style=style)
+        slider.pack()
+        app.update()
+        x, y = slider.coords()
+        assert 180 < x < 230 and slider.identify(x, y).endswith("slider")
+        assert not slider.identify(20, y).endswith("slider")
+
+
+def test_picking_a_date(app):
+    changes = []
+    field = DateField(app.content, date(2026, 3, 5), latest=date(2026, 4, 10), on_change=lambda: changes.append(1))
+    field.pack()
+
+    def buttons():
+        return {str(b.cget("text")): b for b in app.grab_current().winfo_children() if b.winfo_class() == "TButton"}
+
+    field._pick()
+    assert buttons()["5"].cget("style") == "Chosen.Day.TButton" and buttons()["6"].cget("style") == "Day.TButton"
+    buttons()["›"].invoke()
+    assert buttons()["10"].instate(["!disabled"]) and buttons()["11"].instate(["disabled"])
+    assert buttons()["›"].instate(["disabled"])  # nothing to choose there
+    buttons()["9"].invoke()
+    assert field.value == date(2026, 4, 9) and len(changes) == 1 and app.grab_current() is None
+
+    field._pick()
+    buttons()["Today"].invoke()
+    assert field.value == date.today()
+
+
+def test_the_contents_of_the_manual_follow_the_text(app):
+    app.show(ManualScreen)
+    app.update()
+    screen = app._screen
+    rows = screen._contents.get_children()
+    screen._text.yview(screen._sections[3])
+    app.update()
+    assert screen._contents.selection() == (rows[3],)
+    screen._contents.selection_set(rows[-1])  # too short to get to the top
+    app.update()
+    assert screen._contents.selection() == (rows[-1],)
