@@ -32,13 +32,13 @@ A cable with scan result NG or \*\*\* still counts as a good cable in the lot.
 
 ## Camera checks
 
-Only on a machine with cameras. The live pictures are beside the picture of the part. A cable passes only when the cameras pass it too.
+The test screen has a frame for each camera with its live picture. Under the picture is its result, and below that what each check found. **ON** means that the camera checks the cables, **OFF** that it does not. A cable passes only when the cameras that are on pass it too.
 
 - **PASS**: everything that was taught for this part is right.
 - **NG**: something is wrong: the stripes, the part itself, or the length of the cap or foam.
 - **ERROR**: the camera could not judge the cable, or the cap has a different colour. Look for something that covers the cable, a lamp that is off, or a dirty lens. The cable counts as NG.
 - **NO CABLE**: the camera found no cable. If the message says that nothing was saved, put the cable in and test it again. Otherwise it was taken out too early, and it is saved as NG.
-- **NOTHING TAUGHT**: this camera does not check this part.
+- **Nothing taught**: this camera does not check this part.
 
 When a cable fails, a window shows for a few seconds what the camera found. You do not have to close it. The picture that was judged stays on the screen until the next cable.
 
@@ -52,8 +52,10 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 - **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
 - **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
-- **Charts**: load and length of the cables tested today. The red dashed lines are the limits, when all lines of a chart have the same ones. A line that moves towards a limit is a reason to call the Line Supervisor before cables fail. Point at a chart to see the values of one cable.
+- **LOAD - GRAPH** and **LENGTH - GRAPH**: the values of the cables tested today. A line that keeps moving towards a limit is a reason to call the Line Supervisor before cables fail. Point at a graph to see the values of one cable.
+- **UPH - GRAPH**: the good cables of this part in each hour of today. *NOW* is the hour that is not over yet, *DAY* is the whole day.
 - **Table at the top right**: the limits of the part, and the values and results of the last cable. Green lines passed, red lines failed. *Unreadable* means that a sensor sent no usable value; the cable is then NG.
+- **CAMERA 1** and **CAMERA 2**: see *Camera checks*.
 - **Current lot**: how many good cables are in the lot, and its first and last code.
 - **Boxes under the lot**: how many good cables there are today, and how many of their labels were scanned as OK, as NG, or not at all.
 - **Table at the bottom right**: today's good cables of this part, the newest on top. The colour changes every five cables.
