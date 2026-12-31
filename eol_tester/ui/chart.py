@@ -6,12 +6,14 @@ import math
 import tkinter as tk
 from collections import deque
 
-# Colour-blind-safe order, checked against the dark surface.
-SERIES_COLOURS = ("#338ced", "#e76624", "#00a888", "#d28e05")
-SURFACE = "#191919"
-GRID = "#333333"
-INK = "#efefef"
-MUTED = "#9c9c9c"
+from . import theme
+
+# Colour-blind-safe order, checked against the white surface.
+SERIES_COLOURS = ("#1f6fc9", "#d9571f", "#00886b", "#a86a00")
+SURFACE = theme.SURFACE
+GRID = "#e6ebf0"
+INK = theme.INK
+MUTED = theme.MUTED
 
 LEFT, RIGHT, TOP, BOTTOM = 46, 14, 28, 20
 FONT = "EolSmall"
@@ -31,7 +33,9 @@ class LineChart(tk.Canvas):
         capacity: int = 1000,
         height: int = 150,
     ):
-        super().__init__(parent, background=SURFACE, highlightthickness=0, height=height)
+        super().__init__(
+            parent, background=SURFACE, highlightthickness=1, highlightbackground=theme.LINE, height=height
+        )
         self._title = title
         self._unit = unit
         self._colours = dict(zip(series, SERIES_COLOURS))
@@ -172,7 +176,7 @@ class LineChart(tk.Canvas):
             anchor="nw" if right else "ne", fill=INK, font=FONT, tags="hover",
         )  # fmt: skip
         left, top, end, bottom = self.bbox(text)
-        box = self.create_rectangle(left - 6, top - 4, end + 6, bottom + 4, fill="#2a2a2a", outline=GRID, tags="hover")
+        box = self.create_rectangle(left - 6, top - 4, end + 6, bottom + 4, fill=SURFACE, outline=theme.LINE, tags="hover")
         self.tag_lower(box, text)
 
 
