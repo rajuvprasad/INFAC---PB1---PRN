@@ -187,6 +187,11 @@ class Table(ttk.Frame):
         else:
             self._empty.place_forget()
 
+    def set_widths(self, widths: dict[str, int]) -> None:
+        """Share out the width of the table in these proportions."""
+        self._widths = widths
+        self.show_columns(widths)
+
     def show_columns(self, keys: Iterable[str]) -> None:
         wanted = set(keys)
         shown = [c.key for c in self.columns if c.key in wanted]

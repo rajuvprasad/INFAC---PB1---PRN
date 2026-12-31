@@ -5,12 +5,12 @@ import queue
 import tkinter as tk
 from datetime import date
 from functools import partial
-from tkinter import messagebox, ttk
+from tkinter import font, messagebox, ttk
 from typing import Any
 
 from .. import engine as events
 from ..data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK
-from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, CameraResult, SpecResult
+from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, CameraResult, Spec, SpecResult
 from ..engine import Cameras, SessionSetup, TestEngine
 from ..hardware.rig import RigError
 from ..hardware.simulator import SimulatedRig
@@ -24,6 +24,8 @@ from .part_picture import PartPicture
 from .widgets import AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
+SPEC_SIZES = range(20, 10, -1)  # of the text in the table of the limits, the best first
+CABLES_HEIGHT = 136  # what the text leaves to the list of cables: its heading and the last four
 
 # Lamp -> (name of the OK coil, name of the NG coil)
 LAMPS = {
@@ -154,6 +156,8 @@ class TestScreen(Screen):
             empty="The limits of the part appear here.",
         )
         self._spec_table.grid(row=0, column=0, sticky="ew")
+        self._spec_size = 0
+        parent.bind("<Configure>", lambda _: self._fit_specs())
 
         scan = ttk.Frame(parent)
         scan.grid(row=1, column=0, sticky="ew", pady=(8, 0))
@@ -279,7 +283,7 @@ class TestScreen(Screen):
         self._part_name.configure(text=f"{model.model_name} - {model.part_number}")
         self._picture.set_image(model.image_path)
         self._picture.set_labels(model.sensors)
-        self._spec_table.tree.configure(height=max(3, len(model.specs)))
+        self._fit_specs()
         self._show_specs(None)
 
         used = {spec.device for spec in model.specs} | {"L1", "P1", "P2"}
@@ -315,16 +319,47 @@ class TestScreen(Screen):
     def _say(self, text: str, colour: str = theme.INK) -> None:
         self._message.configure(text=text, background=colour)
 
+    def _fit_specs(self) -> None:
+        """Show the limits as large as the window allows: they are read from a distance."""
+        table, parent = self._spec_table, self._spec_table.master
+        specs = [_spec_row(spec) for spec in self._setup.model.specs] if self._setup else []
+        rows = max(3, len(specs))
+        texts = [*specs, {"actual": "unreadable", "result": "PASS"}]
+        width, room = parent.winfo_width() - 4, parent.winfo_height() - CABLES_HEIGHT
+        for other in parent.grid_slaves():
+            if other not in (table, self._cables):
+                above, below = _pair(other.grid_info()["pady"])
+                room -= other.winfo_reqheight() + above + below
+        family = font.nametofont("EolBold", self).actual("family")
+        for size in SPEC_SIZES:
+            head = ("EolHead", 5) if size < 14 else ("EolBold", 7)
+            text_font = font.Font(self, font=(family, size, "bold"))
+            head_font = font.nametofont(head[0], self)
+            row_height = text_font.metrics("linespace") + size * 4 // 5
+            height = rows * row_height + head_font.metrics("linespace") + 2 * head[1] + 4
+            widths = {
+                column.key: 16 + max(
+                    head_font.measure(column.title), *(text_font.measure(row.get(column.key, "")) for row in texts)
+                )
+                for column in table.columns
+            }  # fmt: skip
+            too_wide = sum(widths.values()) - width
+            if height <= room and too_wide <= 0:
+                break
+        if too_wide > 0:  # cut a long description short, never the values
+            widths["description"] = max(widths["description"] - too_wide, 40)
+        if size != self._spec_size:
+            self._spec_size = size
+            style = ttk.Style(self)
+            style.configure("Spec.Treeview", rowheight=row_height, font=(family, size, "bold"))
+            style.configure("Spec.Treeview.Heading", font=head[0], padding=(4, head[1]))
+        table.tree.configure(height=rows)
+        table.set_widths(widths)
+
     def _show_specs(self, results: list[SpecResult] | None) -> None:
         rows = []
         for index, spec in enumerate(self._setup.model.specs):
-            row = {
-                "description": spec.description.upper(),
-                "device": spec.device,
-                "unit": spec.unit,
-                "minimum": f"{spec.normal_min:g}",
-                "maximum": f"{spec.normal_max:g}",
-            }
+            row = _spec_row(spec)
             if results:
                 actual = results[index].actual
                 row["actual"] = "unreadable" if math.isnan(actual) else f"{actual:.2f}"
@@ -538,3 +573,17 @@ class TestScreen(Screen):
                     parent=self,
                 )
                 return
+
+
+def _spec_row(spec: Spec) -> dict[str, str]:
+    return {
+        "description": spec.description.upper(),
+        "device": spec.device,
+        "unit": spec.unit,
+        "minimum": f"{spec.normal_min:g}",
+        "maximum": f"{spec.normal_max:g}",
+    }
+
+
+def _pair(padding: int | tuple[int, int]) -> tuple[int, int]:
+    return padding if isinstance(padding, tuple) else (padding, padding)

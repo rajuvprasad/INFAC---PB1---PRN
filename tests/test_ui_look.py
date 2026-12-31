@@ -2,11 +2,16 @@
 
 from datetime import date, datetime
 from tkinter import ttk
+from types import SimpleNamespace
 
+import pytest
+
+from eol_tester.domain import DEVICES, Spec, SpecResult
 from eol_tester.ui import theme
 from eol_tester.ui.chart import LineChart
 from eol_tester.ui.lot_labels import LotLabelsScreen
 from eol_tester.ui.manual import ManualScreen
+from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import Column, DateField, Table, Totals
 from eol_tester.ui.work_data import WorkDataScreen
 
@@ -42,6 +47,47 @@ def test_a_scrollbar_is_only_there_when_it_is_needed(app):
     table.show([{"a": n} for n in range(50)])
     app.update()
     assert bar.winfo_ismapped()
+
+
+def show_limits(app, size, descriptions):
+    """The table of the limits on the test screen, after a cable was judged."""
+    app.geometry(size)
+    app.show(TestScreen)
+    app.update()
+    specs = [Spec(device, text, "mm", -20, 20, -12.5, 12.5) for device, text in zip(DEVICES, descriptions)]
+    screen = app._screen
+    screen._setup = SimpleNamespace(model=SimpleNamespace(specs=specs))
+    screen._fit_specs()
+    screen._show_specs([SpecResult(spec, float("nan")) for spec in specs])
+    app.update()
+    return screen
+
+
+def test_the_limits_are_as_large_as_the_window_allows(app):
+    three, six = ["Shift conduit"] * 3, ["Shift conduit"] * 6
+    screen = show_limits(app, "1500x840+0+0", three)
+    largest, height = screen._spec_size, screen._spec_table.winfo_height()
+    assert screen._cables.winfo_height() >= 130  # there is still room for the last cables
+    app.geometry("1180x700")
+    app.update()
+    app.update()
+    assert screen._spec_size < largest and screen._spec_table.winfo_height() < height
+    app.geometry("1500x840")
+    app.update()
+    app.update()
+    assert screen._spec_size == largest and screen._spec_table.winfo_height() == height
+    assert 11 < show_limits(app, "1500x840+0+0", six)._spec_size < largest
+
+
+@pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))
+@pytest.mark.parametrize("count", (1, 3, 6, 8))
+def test_all_limits_and_results_are_in_view(app, size, count):
+    table = show_limits(app, size, ["A very long description of what is measured, in many words"] * count)._spec_table
+    rows = table.tree.get_children()
+    assert len(rows) == count
+    for row in (rows[0], rows[-1]):
+        x, y, width, height = table.tree.bbox(row, "result")
+        assert x + width <= table.tree.winfo_width() and y + height <= table.tree.winfo_height()
 
 
 def test_totals_are_grey_while_they_are_zero(app):
