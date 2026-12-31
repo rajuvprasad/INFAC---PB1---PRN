@@ -1,4 +1,4 @@
-"""Station settings, stored in config.ini next to the package."""
+"""Station settings, stored in config.ini next to the package. Those of MySQL are in db.py beside it."""
 
 from __future__ import annotations
 
@@ -19,6 +19,14 @@ class DatabaseConfig:
     user: str = "eol_tester"
     password: str = ""
     name: str = "eol_tester"
+
+    @classmethod
+    def load(cls) -> DatabaseConfig:
+        """The settings at the top of db.py in the project folder."""
+        import db  # not at the top: db.py uses this package too
+
+        password = os.environ.get("EOL_DB_PASSWORD") or db.PASSWORD
+        return cls(db.HOST, int(db.PORT), db.USER, password, db.DATABASE)
 
 
 @dataclass
@@ -53,10 +61,19 @@ class Config:
         folders = (self.archive_folder_1, self.archive_folder_2)
         return len(self.machine_id) == 3 and all(f and Path(f).is_dir() for f in folders)
 
+    @property
+    def database_hint(self) -> str:
+        """Where to look when MySQL cannot be reached."""
+        hint = f"Check the settings at the top of {PROJECT_DIR / 'db.py'}."
+        ini = configparser.ConfigParser(interpolation=None)
+        ini.read(self.path, encoding="utf-8")
+        if ini.has_section("database"):
+            hint += f"\nThe [database] section of {self.path} is no longer used: copy its values to db.py."
+        return hint
+
     @classmethod
     def load(cls, path: Path | None = None) -> Config:
         path = Path(path or os.environ.get("EOL_CONFIG") or PROJECT_DIR / "config.ini")
-        # Interpolation is off so that a "%" in a password is taken literally.
         ini = configparser.ConfigParser(interpolation=None)
         ini.read(path, encoding="utf-8")
 
@@ -66,17 +83,9 @@ class Config:
                 ini.getint(section, "baud", fallback=9600),
             )
 
-        defaults = DatabaseConfig()
         return cls(
             path=path,
-            database=DatabaseConfig(
-                host=ini.get("database", "host", fallback=defaults.host),
-                port=ini.getint("database", "port", fallback=defaults.port),
-                user=ini.get("database", "user", fallback=defaults.user),
-                password=os.environ.get("EOL_DB_PASSWORD")
-                or ini.get("database", "password", fallback=""),
-                name=ini.get("database", "name", fallback=defaults.name),
-            ),
+            database=DatabaseConfig.load(),
             machine_id=ini.get("station", "machine_id", fallback=""),
             archive_folder_1=ini.get("station", "archive_folder_1", fallback=""),
             archive_folder_2=ini.get("station", "archive_folder_2", fallback=""),
@@ -89,7 +98,7 @@ class Config:
         )
 
     def save(self) -> None:
-        """Write the station settings, leaving the [database] section as it is on disk."""
+        """Write the station settings. Anything else in the file is left as it is."""
         ini = configparser.ConfigParser(interpolation=None)
         ini.read(self.path, encoding="utf-8")
 

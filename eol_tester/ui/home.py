@@ -60,7 +60,7 @@ class HomeScreen(Screen):
             messagebox.showerror(
                 "Database",
                 f"Cannot reach the MySQL database.\n\n{error}\n\n"
-                f"Check the [database] section of {self.context.config.path}.\n"
+                f"{self.context.config.database_hint}\n"
                 "On a new installation, run: python db.py",
                 parent=self,
             )

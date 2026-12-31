@@ -98,7 +98,7 @@ def main() -> None:
     except db.Error as error:
         if error.errno == 1049:  # unknown database
             sys.exit(f"The database '{config.database.name}' does not exist yet. Create it with: python db.py")
-        sys.exit(f"MySQL: {error}\nCheck the [database] section of {config.path}.")
+        sys.exit(f"MySQL: {error}\n{config.database_hint}")
 
 
 if __name__ == "__main__":

@@ -43,8 +43,11 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
    GRANT ALL ON eol_tester_demo.* TO 'eol_tester'@'localhost';   -- only for the demo
    ```
 
-3. Copy `config.example.ini` to `config.ini` and fill in the `[database]` section. The password can
-   also come from the environment variable `EOL_DB_PASSWORD`. Git ignores `config.ini`.
+3. Fill in the MySQL settings at the top of `db.py`: `HOST`, `PORT`, `USER`, `PASSWORD` and `DATABASE`.
+
+   **`db.py` is in Git, so never commit it with a real password.** The safe way is to leave `PASSWORD`
+   empty and set the environment variable `EOL_DB_PASSWORD` instead. On Windows, run
+   `setx EOL_DB_PASSWORD "your-password"` once and open a new terminal.
 
 4. Create the tables and the first login:
 
@@ -64,7 +67,8 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
    [Cameras](#cameras).
 
 **When updating an existing installation**, run `pip install -r requirements.txt` and `python db.py`
-again. This adds what is new and keeps all data.
+again. This adds what is new and keeps all data. The `[database]` section of `config.ini` is no longer
+used: if yours has one, first copy its values to `db.py` as in step 3.
 
 ## Station files
 
@@ -197,4 +201,5 @@ screen tests open real windows and are skipped without a display.
 | `eol_tester/lots.py`, `labels.py`, `printing.py` | Lots, label contents, printers |
 | `eol_tester/hardware/` | Serial devices, PLC and the simulator |
 | `eol_tester/vision/` | The cameras and their checks; `inspection.py` runs them for the test cycle |
-| `eol_tester/data/`, `db.py`, `schema.sql` | MySQL |
+| `db.py` | The MySQL settings; creates the database |
+| `eol_tester/data/`, `eol_tester/db.py`, `schema.sql` | MySQL access and tables |

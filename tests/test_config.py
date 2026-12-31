@@ -1,12 +1,12 @@
 import pytest
 
-from eol_tester.config import Config
+import db as settings
+from eol_tester.config import Config, DatabaseConfig
 from eol_tester.station_files import StationFileError, StationFiles, parse_address
 
 
 def test_settings_survive_a_save_and_reload(tmp_path):
     path = tmp_path / "config.ini"
-    path.write_text("[database]\nhost = db.local\npassword = 50%off\n")
     config = Config.load(path)
     config.machine_id = "PB1"
     config.lvdt.port = "COM3"
@@ -14,9 +14,23 @@ def test_settings_survive_a_save_and_reload(tmp_path):
     config.save()
 
     again = Config.load(path)
-    assert again.database.host == "db.local"
-    assert again.database.password == "50%off"
     assert (again.machine_id, again.lvdt.port, again.loadcells[3].baud) == ("PB1", "COM3", 19200)
+
+
+def test_the_database_settings_come_from_db_py(tmp_path, monkeypatch):
+    monkeypatch.delenv("EOL_DB_PASSWORD", raising=False)
+    for name, value in dict(HOST="db.local", PORT="3307", USER="me", PASSWORD="50%off", DATABASE="cables").items():
+        monkeypatch.setattr(settings, name, value)
+    path = tmp_path / "config.ini"
+    assert Config.load(path).database == DatabaseConfig("db.local", 3307, "me", "50%off", "cables")
+    assert "no longer used" not in Config.load(path).database_hint
+
+    path.write_text("[database]\nhost = old.local\n")  # as in earlier versions
+    config = Config.load(path)
+    assert config.database.host == "db.local"
+    assert "db.py" in config.database_hint and "no longer used" in config.database_hint
+    config.save()
+    assert "50%off" not in path.read_text()
 
 
 def test_password_from_the_environment_is_not_written_to_disk(tmp_path, monkeypatch):
