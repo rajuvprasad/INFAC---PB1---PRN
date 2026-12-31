@@ -193,6 +193,7 @@ class TestScreen(Screen):
                 Column("TD_BARCODE_SCAN_RESULT", "SCAN", 50),
             ],
             height=5,
+            style="Compact.Treeview",
         )
         self._cables.grid(row=4, column=0, sticky="nsew")
 

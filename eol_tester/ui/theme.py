@@ -23,7 +23,8 @@ WARNING = "#b86a00"
 OFF = "#8a949e"
 
 SELECTED = "#d4e3f2"
-STRIPE = "#f3f6fa"
+HEAD = "#e6ebf0"
+STRIPE = "#f7f9fb"
 BAND = "#fff7bf"
 
 
@@ -39,6 +40,7 @@ def setup(root: tk.Tk) -> None:
     for name, size, weight in (
         ("EolSmall", 10, "normal"),
         ("EolBold", 11, "bold"),
+        ("EolHead", 10, "bold"),
         ("EolLarge", 15, "bold"),
         ("EolTitle", 20, "bold"),
         ("EolField", 13, "normal"),
@@ -89,10 +91,16 @@ def setup(root: tk.Tk) -> None:
     style.configure("Login.TButton", padding=(14, 9))
     style.configure("Login.Primary.TButton", padding=(14, 11), font="EolBold")
 
-    style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, rowheight=26, bordercolor=LINE)
+    style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, rowheight=30, bordercolor=LINE,
+                    lightcolor=SURFACE, darkcolor=SURFACE)  # fmt: skip
     style.map("Treeview", background=[("selected", SELECTED)], foreground=[("selected", INK)])
-    style.configure("Treeview.Heading", background="#dfe5eb", font="EolBold", padding=5, relief="flat")
+    style.configure("Treeview.Heading", background=HEAD, foreground=MUTED, font="EolHead", padding=(6, 7),
+                    relief="flat", bordercolor=LINE, lightcolor=HEAD, darkcolor=HEAD)  # fmt: skip
+    style.map("Treeview.Heading", background=[("active", HEAD)])
+    style.configure("Compact.Treeview", rowheight=26)
+    style.configure("Compact.Treeview.Heading", padding=(4, 5))
     style.configure("Spec.Treeview", rowheight=28, font="EolBold")
+    style.configure("Spec.Treeview.Heading", padding=(4, 5))
     style.configure("TNotebook", background=BACKGROUND, bordercolor=LINE)
     style.configure("TNotebook.Tab", padding=(16, 7), background="#dfe5eb")
     style.map("TNotebook.Tab", background=[("selected", SURFACE)], font=[("selected", "EolBold")])

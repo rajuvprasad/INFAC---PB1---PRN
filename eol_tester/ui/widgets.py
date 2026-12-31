@@ -56,7 +56,7 @@ class Table(ttk.Frame):
             style=style,
             selectmode="browse",
         )
-        heading_font = font.nametofont("EolBold", self)
+        heading_font = font.nametofont("EolHead", self)
         self._widths = {c.key: max(c.width, heading_font.measure(c.title) + 16) for c in columns}
         for column in columns:
             self.tree.heading(column.key, text=column.title)

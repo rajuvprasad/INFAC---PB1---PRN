@@ -93,7 +93,7 @@ def make_table(parent, columns, stretch):
     tree.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     tree.pack(fill="both", expand=True)
-    heading_font = font.nametofont("EolBold", parent)
+    heading_font = font.nametofont("EolHead", parent)
     for column, (text, width, anchor) in columns.items():
         needed = heading_font.measure(text) + 16
         tree.heading(column, text=text)
