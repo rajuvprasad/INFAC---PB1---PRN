@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 import traceback
+from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, ttk
 
@@ -70,6 +71,9 @@ class App(tk.Tk):
         self._machine.pack(side="right")
         self._machine_caption = ttk.Label(header, text="Machine", style="Caption.TLabel")
         self._machine_caption.pack(side="right", padx=(0, 8))
+        self._clock = ttk.Label(header, style="Caption.TLabel")
+        self._clock.pack(side="right", padx=(0, 26))
+        self._show_time()
         if context.simulated:
             tk.Label(
                 header, text="SIMULATION", background=theme.WARNING, foreground="#ffffff", font="EolHead", padx=10, pady=3
@@ -82,6 +86,13 @@ class App(tk.Tk):
         self.content = ttk.Frame(self)
         self.content.pack(fill="both", expand=True)
         self.protocol("WM_DELETE_WINDOW", self.close)
+
+    def _show_time(self) -> None:
+        """Full screen hides the clock of the system, and every label depends on the date."""
+        now = f"{datetime.now():%a %d %b %Y   %H:%M}"
+        if self._clock.cget("text") != now:
+            self._clock.configure(text=now)
+        self.after(1000, self._show_time)
 
     def fill_screen(self) -> None:
         """From now on use the whole screen. Only screens that has_borders keep the window's."""
