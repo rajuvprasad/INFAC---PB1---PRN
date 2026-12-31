@@ -81,19 +81,19 @@ class TestScreen(Screen):
     def _build_top(self) -> None:
         top = ttk.Frame(self)
         top.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
-        top.columnconfigure(5, weight=1)
-        add_back_button(self, top).grid(row=0, column=0, padx=(0, 14))
-        ttk.Label(top, text="Employee code", style="Muted.TLabel").grid(row=0, column=1, padx=4)
+        top.columnconfigure(3, weight=1)
+        add_back_button(self, top).grid(row=1, column=0, sticky="ns", padx=(0, 12))
+        ttk.Label(top, text="1  Employee code", style="Muted.TLabel", font="EolSmall").grid(row=0, column=1, sticky="w")
         self._employee = ScanEntry(top, self._check_employee, width=10, font="EolLarge")
-        self._employee.grid(row=0, column=2)
-        ttk.Label(top, text="ALC code", style="Muted.TLabel").grid(row=0, column=3, padx=(14, 4))
-        self._alc = ScanEntry(top, self._start_session, width=10, font="EolLarge")
-        self._alc.grid(row=0, column=4)
-        self._alc.close()
-        self._message = tk.Label(
-            top, background=theme.INK, foreground="#ffffff", font="EolLarge", padx=14, pady=8
+        self._employee.grid(row=1, column=1)
+        ttk.Label(top, text="2  ALC code", style="Muted.TLabel", font="EolSmall").grid(
+            row=0, column=2, sticky="w", padx=(10, 0)
         )
-        self._message.grid(row=0, column=5, sticky="ew", padx=(14, 0))
+        self._alc = ScanEntry(top, self._start_session, width=10, font="EolLarge")
+        self._alc.grid(row=1, column=2, padx=(10, 0))
+        self._alc.close()
+        self._message = tk.Label(top, background=theme.INK, foreground="#ffffff", font="EolTitle", padx=14)
+        self._message.grid(row=0, rowspan=2, column=3, sticky="nsew", padx=(14, 0))
 
     def _build_machine(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
