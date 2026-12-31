@@ -219,6 +219,24 @@ def test_the_tiles_of_the_main_menu(app):
     assert isinstance(app._screen, LotLabelsScreen)
 
 
+@pytest.mark.parametrize("size", ["1180x700+0+0", "1300x700+0+0", "1500x840+0+0"])
+def test_the_buttons_and_the_picture_of_the_main_menu_are_equally_high(app, size):
+    app.geometry(size)
+    app.show_home()
+    app.update()
+    app.update()
+    home = app._screen
+    tiles = list(home._tiles.values())
+    top, bottom = tiles[0].winfo_rooty(), tiles[-1].winfo_rooty() + tiles[-1].winfo_height()
+    frame, picture = home._frame, home._picture
+    assert abs(frame.winfo_rooty() - top) <= 1 and abs(frame.winfo_rooty() + frame.winfo_height() - bottom) <= 1
+    assert bottom <= app.content.winfo_rooty() + app.content.winfo_height()
+    # All of the picture, as large as the frame allows.
+    room = home._welcome.winfo_width(), home._welcome.winfo_height()
+    assert picture.width() == room[0] or picture.height() == room[1]
+    assert picture.width() / picture.height() == pytest.approx(home._image.width / home._image.height, rel=0.01)
+
+
 def test_what_needs_a_set_up_station_is_locked_before(app):
     app.context.config.machine_id = ""
     app.show_home()

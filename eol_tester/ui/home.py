@@ -5,10 +5,16 @@ import tkinter as tk
 from datetime import date
 from tkinter import messagebox, ttk
 
+from PIL import Image, ImageOps
+
 from .. import db, reports
 from . import theme
-from .app import App, Screen, load_image
-from .widgets import Tile
+from .app import ASSETS, App, Screen
+from .widgets import Tile, frame_photo
+
+GAP = 5  # around every button, and above and below the picture
+BESIDE = 20  # between the buttons and the picture
+LINE = 1  # around the picture
 
 
 class HomeScreen(Screen):
@@ -29,10 +35,10 @@ class HomeScreen(Screen):
             ).pack(fill="x", pady=(0, 10))  # fmt: skip
         self._body = ttk.Frame(self)
         self._body.pack(expand=True, fill="both")
-        self._body.rowconfigure((0, 2), weight=1)  # the tiles stay in the middle of a high window
+        self._body.rowconfigure((0, 2), weight=1)  # the menu stays in the middle of a high window
         self._body.columnconfigure(1, weight=1)
 
-        tiles = ttk.Frame(self._body)
+        self._menu = tiles = ttk.Frame(self._body)
         tiles.grid(row=1, column=0, sticky="nsew")
         tiles.columnconfigure((0, 1, 2), weight=1, uniform="tile", minsize=196)
         tiles.rowconfigure(0, minsize=104)
@@ -54,27 +60,40 @@ class HomeScreen(Screen):
         ):
             tile = Tile(tiles, name, about, command, is_main=position == 0)
             if position == 0:
-                tile.grid(row=0, column=0, columnspan=3, sticky="nsew", padx=5, pady=5)
+                tile.grid(row=0, column=0, columnspan=3, sticky="nsew", padx=GAP, pady=GAP)
             else:
                 row, column = divmod(position - 1, 3)
-                tile.grid(row=row + 1, column=column, sticky="nsew", padx=5, pady=5)
+                tile.grid(row=row + 1, column=column, sticky="nsew", padx=GAP, pady=GAP)
             tile.set_enabled(ready or not needs_setup)
             self._tiles[name] = tile
 
-        self._welcome = tk.Label(self._body, background=theme.BACKGROUND, borderwidth=0)
-        self._welcome.grid(row=0, rowspan=3, column=1, sticky="nsew", padx=(20, 0))
+        with Image.open(ASSETS / "welcome.jpg") as image:
+            self._image = image.convert("RGB")
+        self._frame = tk.Frame(
+            self._body, background=theme.SURFACE, highlightthickness=LINE, highlightbackground=theme.LINE
+        )
+        self._frame.grid(row=1, column=1, sticky="nsew", padx=(BESIDE, 0), pady=GAP)
+        self._frame.pack_propagate(False)
+        self._welcome = tk.Label(self._frame, background=theme.SURFACE, borderwidth=0, padx=0, pady=0)
+        self._welcome.pack(fill="both", expand=True)
+        self._body.bind("<Configure>", self._fit_height)
         self._welcome.bind("<Configure>", self._fit_picture)
         self._watch_copy()
 
     def can_return(self) -> bool:
         return self._was_ready == self.context.config.is_station_ready
 
+    def _fit_height(self, event: tk.Event) -> None:
+        """The buttons and the frame of the picture are equally high: what the picture needs in the full
+        width beside the buttons, but never less than the buttons need."""
+        width = event.width - self._menu.winfo_reqwidth() - BESIDE - 2 * LINE
+        height = round(width * self._image.height / self._image.width) + 2 * LINE + 2 * GAP
+        self._body.rowconfigure(1, minsize=max(min(height, event.height), 0))
+
     def _fit_picture(self, event: tk.Event) -> None:
-        """The picture takes the space beside the tiles."""
-        room = min(event.width, 1280) // 20 * 20, min(event.height, 718) // 20 * 20
-        if room != getattr(self, "_room", None) and min(room) > 100:
-            self._room = room
-            self._picture = load_image(self, "welcome.jpg", *room)
+        """All of the picture is shown, in the middle of its frame."""
+        if min(event.width, event.height) > 10:
+            self._picture = frame_photo(self, ImageOps.contain(self._image, (event.width, event.height)))
             self._welcome.configure(image=self._picture)
 
     def on_show(self) -> None:
