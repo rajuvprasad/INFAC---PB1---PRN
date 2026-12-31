@@ -2,7 +2,7 @@
 
 ## Start of the day
 
-1. Start the application. The main menu appears.
+1. Start the application. The main menu appears in full screen. **F11** switches between full screen and a window. To close the application, click **Exit**.
 2. If a message says that the **system date** is earlier than the last test, the application closes. Correct the date of the computer, with the Line Supervisor and Line Quality Incharge.
 3. If a message says that the last test was more than two days ago, consult the Line Supervisor and Line Quality Incharge before testing.
 
@@ -152,6 +152,6 @@ You need a login.
 
 - **Machine ID**: three characters. The last one is part of every traceability code.
 - **Archive folders**: two different folders for the copies of old results, for example on two different disks.
-- **Employees**: people who can log in to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it.
+- **Employees**: people who can log in to *Admin*, *Model settings*, *Vision settings* and the archive. To change a person, click the line. Leave the password empty to keep it. If somebody forgot the password, type a new one here.
 
 The employee codes for testing are a separate list, in the file *EmployeeCodes.txt* in the folder *station_files*.

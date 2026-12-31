@@ -29,6 +29,7 @@ class Screen(ttk.Frame):
     """Base class for everything shown between the header and the footer."""
 
     title = ""
+    has_way_back = True  # to the main menu
 
     def __init__(self, app: App):
         super().__init__(app.content, padding=12)
@@ -53,6 +54,8 @@ class App(tk.Tk):
         self.geometry(f"{min(width, 1900)}x{min(height - 80, 1000)}+0+0")
         theme.setup(self)
         self._screen: Screen | None = None
+        self.login: tk.Misc | None = None  # the login page, while a screen waits for it
+        self.bind("<F11>", lambda _: self.show_full_screen(not self.attributes("-fullscreen")))
 
         header = ttk.Frame(self, style="Header.TFrame", padding=(14, 6))
         header.pack(fill="x")
@@ -72,18 +75,28 @@ class App(tk.Tk):
         self.content.pack(fill="both", expand=True)
         self.protocol("WM_DELETE_WINDOW", self.close)
 
+    def show_full_screen(self, on: bool = True) -> None:
+        self.attributes("-fullscreen", on)
+
     def show(self, screen_class: type[Screen]) -> None:
         if self._screen:
             if not self._screen.can_leave():
                 return
             self._screen.destroy()
+            self._screen = None
         suffix = "   ·   SIMULATION" if self.context.simulated else ""
         self._title.configure(text=(screen_class.title or "EOL (END OF LINE) TESTER") + suffix)
         self._machine.configure(text=self.context.config.machine_id)
-        self._screen = screen_class(self)
-        self._screen.pack(fill="both", expand=True)
-        self.update_idletasks()
-        self._screen.on_show()
+        try:
+            self._screen = screen_class(self)
+            self._screen.pack(fill="both", expand=True)
+            self.update_idletasks()
+            self._screen.on_show()
+        except Exception:
+            # Without the database, for example. A half-built screen may have no way back.
+            if screen_class.has_way_back:
+                self.after_idle(self.show_home)
+            raise
 
     def show_home(self) -> None:
         from .home import HomeScreen
@@ -91,6 +104,10 @@ class App(tk.Tk):
         self.show(HomeScreen)
 
     def close(self) -> None:
+        if self.login is not None:  # let the screen behind it finish first
+            self.login.destroy()
+            self.after(100, self.close)
+            return
         if self._screen is None or self._screen.can_leave():
             self.destroy()
 

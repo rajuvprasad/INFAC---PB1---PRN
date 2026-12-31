@@ -76,7 +76,7 @@ class VisionSettingsScreen(Screen):
         use_models(self.context.models)
 
     def on_show(self) -> None:
-        if ask_login(self, self.context.employees) is None:
+        if ask_login(self, self.context.employees, "to set up the cameras") is None:
             self.app.after_idle(self.app.show_home)
             return
         bar = ttk.Frame(self)

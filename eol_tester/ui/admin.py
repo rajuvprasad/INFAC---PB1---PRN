@@ -18,7 +18,7 @@ class AdminScreen(Screen):
         self._people: list[Employee] = []
 
     def on_show(self) -> None:
-        if ask_login(self, self.context.employees) is None:
+        if ask_login(self, self.context.employees, "to open Admin") is None:
             self.app.after_idle(self.app.show_home)
             return
         self._build_station()

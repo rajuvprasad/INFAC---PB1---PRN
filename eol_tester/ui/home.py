@@ -11,6 +11,7 @@ from .app import App, Screen, load_image
 
 
 class HomeScreen(Screen):
+    has_way_back = False  # this is the main menu
     _start_checks_done = False
     _copy_problem = ""  # why the old records were not copied to the archive folders
 

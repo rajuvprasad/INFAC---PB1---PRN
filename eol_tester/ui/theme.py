@@ -37,6 +37,8 @@ def setup(root: tk.Tk) -> None:
         ("EolBold", 11, "bold"),
         ("EolLarge", 15, "bold"),
         ("EolTitle", 20, "bold"),
+        ("EolField", 13, "normal"),
+        ("EolHero", 26, "bold"),
     ):
         # Created through Tk directly: a Font object would delete the font when collected.
         root.tk.call("font", "create", name, "-family", base, "-size", size, "-weight", weight)
@@ -71,6 +73,11 @@ def setup(root: tk.Tk) -> None:
         style.map(field, fieldbackground=[("disabled", BACKGROUND), ("readonly", SURFACE)],
                   foreground=[("disabled", MUTED)])  # fmt: skip
     style.configure("Scan.TEntry", padding=8)
+    for field in ("Login.TEntry", "Login.TCombobox"):
+        style.configure(field, padding=9, arrowsize=24, arrowcolor=MUTED)
+        style.map(field, bordercolor=[("focus", IDLE)], lightcolor=[("focus", IDLE)])
+    style.configure("Login.TButton", padding=(14, 9))
+    style.configure("Login.Primary.TButton", padding=(14, 11), font="EolBold")
 
     style.configure("Treeview", background=SURFACE, fieldbackground=SURFACE, rowheight=26, bordercolor=LINE)
     style.map("Treeview", background=[("selected", "#d4e3f2")], foreground=[("selected", INK)])

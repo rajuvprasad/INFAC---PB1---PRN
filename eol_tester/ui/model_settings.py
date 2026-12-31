@@ -38,7 +38,7 @@ class ModelSettingsScreen(Screen):
         self._shown_spec: dict[str, str] = {}  # the same for the fields of one specification
 
     def on_show(self) -> None:
-        user = ask_login(self, self.context.employees)
+        user = ask_login(self, self.context.employees, "to change the parts")
         if user is None:
             self.app.after_idle(self.app.show_home)
             return

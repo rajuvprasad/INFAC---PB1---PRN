@@ -166,7 +166,7 @@ class WorkDataScreen(Screen):
         self._archive.state(["!disabled" if count else "disabled"])
 
     def _archive_records(self) -> None:
-        if ask_login(self, self.context.employees) is None:
+        if ask_login(self, self.context.employees, "to archive old records") is None:
             return
         days, today = int(self._days.get()), date.today()
         count = self.context.records.count_older_than(days, today)
