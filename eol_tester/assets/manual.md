@@ -52,9 +52,10 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 - **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
 - **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
-- **Charts**: load and length of the cables tested today. Point at a chart to see the values of one cable.
-- **Table at the top right**: the limits of the part, and the values and results of the last cable. *Unreadable* means that a sensor sent no usable value; the cable is then NG.
+- **Charts**: load and length of the cables tested today. The red dashed lines are the limits, when all lines of a chart have the same ones. A line that moves towards a limit is a reason to call the Line Supervisor before cables fail. Point at a chart to see the values of one cable.
+- **Table at the top right**: the limits of the part, and the values and results of the last cable. Green lines passed, red lines failed. *Unreadable* means that a sensor sent no usable value; the cable is then NG.
 - **Current lot**: how many good cables are in the lot, and its first and last code.
+- **Boxes under the lot**: how many good cables there are today, and how many of their labels were scanned as OK, as NG, or not at all.
 - **Table at the bottom right**: today's good cables of this part, the newest on top. The colour changes every five cables.
 
 ## Lots
@@ -101,7 +102,7 @@ If the problem stays, click **Support** in the main menu for contact details.
 
 ## Work data
 
-Shows all test results. Choose the dates, the part and the result, and click **Search**. **Export CSV** saves the list in a file that Excel can open.
+Shows all test results. Choose the dates, the part and the result, and click **Search**. The boxes at the top count the results in the list, and give the share that is OK. Cables that failed are red. **Export CSV** saves the list in a file that Excel can open.
 
 Click a result to see the pictures the cameras took of that cable. Click a picture to see it large.
 
