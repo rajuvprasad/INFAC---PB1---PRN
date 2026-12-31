@@ -84,7 +84,7 @@ class Table(ttk.Frame):
         heading_font = font.nametofont("EolHead", self)
         self._widths = {c.key: max(c.width, heading_font.measure(c.title) + 16) for c in columns}
         for column in columns:
-            self.tree.heading(column.key, text=column.title)
+            self.tree.heading(column.key, text=column.title, anchor=column.anchor)
             self.tree.column(
                 column.key,
                 width=self._widths[column.key],
@@ -397,7 +397,7 @@ def labelled(parent: ttk.Frame, text: str, row: int, column: int = 0) -> None:
     """A right-aligned caption for the widget in the next grid column."""
     on_card = str(parent.cget("style")) == "Body.TFrame"
     ttk.Label(parent, text=text, style="Card.Muted.TLabel" if on_card else "Muted.TLabel").grid(
-        row=row, column=column, sticky="e", padx=(8, 8), pady=9
+        row=row, column=column, sticky="e", padx=(8, 8), pady=7
     )
 
 

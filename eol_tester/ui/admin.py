@@ -38,10 +38,12 @@ class AdminScreen(Screen):
         config = self.context.config
 
         labelled(box, "Machine ID", 0)
-        self._machine_id = ttk.Entry(box, width=8)
+        machine = ttk.Frame(box, style="Body.TFrame")
+        machine.grid(row=0, column=1, sticky="w")
+        self._machine_id = ttk.Entry(machine, width=8)
         self._machine_id.insert(0, config.machine_id)
-        self._machine_id.grid(row=0, column=1, sticky="w")
-        ttk.Button(box, text="Set", command=self._save_machine_id).grid(row=0, column=2, sticky="ew")
+        self._machine_id.pack(side="left")
+        ttk.Button(machine, text="Set", command=self._save_machine_id).pack(side="left", padx=6)
 
         self._folders = []
         for number in (1, 2):
