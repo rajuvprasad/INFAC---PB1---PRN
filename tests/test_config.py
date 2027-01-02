@@ -17,6 +17,15 @@ def test_settings_survive_a_save_and_reload(tmp_path):
     assert (again.machine_id, again.lvdt.port, again.loadcells[3].baud) == ("PB1", "COM3", 19200)
 
 
+def test_the_label_scan_is_on_until_it_is_switched_off(tmp_path):
+    path = tmp_path / "config.ini"
+    config = Config.load(path)
+    assert config.label_scan
+    config.label_scan = False
+    config.save()
+    assert not Config.load(path).label_scan
+
+
 def test_the_database_settings_come_from_db_py(tmp_path, monkeypatch):
     monkeypatch.delenv("EOL_DB_PASSWORD", raising=False)
     for name, value in dict(HOST="db.local", PORT="3307", USER="me", PASSWORD="50%off", DATABASE="cables").items():

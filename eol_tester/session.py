@@ -113,6 +113,7 @@ def build_engine(
         clock=clock,
         timings=timings,
     )
+    engine.scans_label = config.label_scan
     return engine, setup
 
 

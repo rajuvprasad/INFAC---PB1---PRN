@@ -535,6 +535,20 @@ def test_a_missing_scan_is_recorded_and_alerts(session):
     assert session.rows()[0]["TD_BARCODE_SCAN_RESULT"] == "***"
 
 
+def test_without_the_scan_a_label_is_printed_and_nobody_waits_for_it(session):
+    session.start_production()
+    session.engine.scans_label = False
+    session.measure(15.0, 0.1, -0.1)
+    assert session.wait(ev.ScanRecorded).result == "OFF"
+    session.wait(ev.ReadyForCable)
+    assert ev.ScanWindow not in map(type, session.seen)
+    assert len(session.paper.texts("CABLE")) == 1
+    assert not {NO_SCAN, MISMATCH} & {address for address, _ in session.rig.writes}
+    session.engine.scans_label = True  # back on, from the next cable
+    assert session.good_cable() == "OK"
+    assert [row["TD_BARCODE_SCAN_RESULT"] for row in session.rows()] == ["OFF", "OK"]
+
+
 def test_full_and_partial_lots(session):
     session.start_production()
     for _ in range(3):

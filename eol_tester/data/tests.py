@@ -13,6 +13,7 @@ from ..domain import DEVICES
 SCAN_OK = "OK"
 SCAN_NG = "NG"
 SCAN_MISSING = "***"
+SCAN_OFF = "OFF"  # scanning was switched off
 
 GRAPH_POINTS = 1000
 

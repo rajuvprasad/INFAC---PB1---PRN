@@ -181,6 +181,7 @@ correctly.
    what each sensor sent, and why a value is *unreadable*.
 4. A good cable is stored, gets a trace code and a printed label, and waits for the label to be
    scanned. The scan is recorded as `OK`, `NG` (wrong label) or `***` (not scanned).
+   The tick beside **Printed label scan** switches it off or on, after a login; it is then recorded as `OFF`.
 5. When the lot size is reached, a lot label is printed. Leaving the screen, or midnight, closes a partial lot.
 6. The yellow button for the next model ends the work on a part: a known bad cable must be rejected,
    then the partial lot is closed, the log book end label is printed, and the next employee code and

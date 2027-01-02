@@ -19,8 +19,9 @@ from eol_tester.hardware.rig import RigError
 from eol_tester.hardware.simulator import SimulatedRig
 from eol_tester.printing import FolderPrinter
 from eol_tester.station_files import StationFiles
-from eol_tester.ui import admin, home, manual, model_settings, work_data
+from eol_tester.ui import admin, home, manual, model_settings, test_console, work_data
 from eol_tester.ui.app import App
+from eol_tester.ui.login import LoginPage
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import ScanEntry
 
@@ -158,6 +159,59 @@ def test_a_whole_session(app, dialogs, tmp_path):
     assert len(list((tmp_path / "prints").iterdir())) == 8
     assert any("starting label" in text for text in dialogs)
     assert any("ending label" in text for text in dialogs)
+
+
+def test_the_label_scan_is_switched_after_a_login(app, dialogs, monkeypatch):
+    purposes, user = [], None
+    monkeypatch.setattr(test_console, "ask_login", lambda _, __, purpose: purposes.append(purpose) or user)
+    screen, config = begin_testing(app), app.context.config
+    switch = screen._scan_switch
+    assert switch.instate(["selected"]) and not int(str(switch.cget("takefocus")))  # not for a scanner's keys
+
+    switch.invoke()  # nobody logs in
+    assert switch.instate(["selected"]) and config.label_scan and screen._engine.scans_label
+
+    user = "demo"
+    switch.invoke()
+    assert switch.instate(["!selected"]) and "OFF" in switch.cget("text")
+    assert not Config.load(config.path).label_scan  # also after a restart
+    screen._simulate(good=True)
+    wait_until(app, lambda: switch.instate(["disabled"]))  # not in the middle of a cable
+    wait_until(app, lambda: screen.ready_count == 1)
+    assert scan_results(screen) == ["OFF"] and screen._scan.instate(["disabled"]) and not screen._alerts.texts
+
+    switch.invoke()
+    assert switch.instate(["selected"]) and Config.load(config.path).label_scan
+    screen._simulate(good=True)
+    wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+    screen._simulate_scan(screen._last_trace_code)
+    wait_until(app, lambda: screen.ready_count == 2)
+    assert scan_results(screen) == [SCAN_OK, "OFF"]
+    assert purposes == [f"to switch the label scan {word}" for word in ("off", "off", "on")]
+    done = app.context.actions.between(date.today(), date.today(), employee="demo")
+    assert [row["OL_ACTION"] for row in done] == ["LABEL_SCAN_ON", "LABEL_SCAN_OFF"]
+    app.show_home()
+
+
+def test_a_label_that_has_to_be_scanned_ends_the_login(app, dialogs, monkeypatch):
+    """Else the label could not be scanned in time."""
+    screen = begin_testing(app)
+
+    def wait_window(page):
+        app.update()
+        assert not screen.winfo_ismapped()
+        screen._simulate(good=True)
+        wait_until(app, lambda: not page.winfo_exists())
+
+    monkeypatch.setattr(LoginPage, "wait_window", wait_window)
+    screen._scan_switch.invoke()
+    app.update()
+    assert screen.winfo_ismapped() and app.context.config.label_scan
+    assert not screen._scan.instate(["disabled"])
+    screen._simulate_scan(screen._last_trace_code)
+    wait_until(app, lambda: screen.ready_count == 1)
+    assert scan_results(screen) == [SCAN_OK]
+    app.show_home()
 
 
 def test_starting_the_machine_on_the_screen(app, dialogs):

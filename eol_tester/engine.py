@@ -16,7 +16,7 @@ from typing import Any, Callable, Protocol
 
 from . import db, labels
 from .cable_log import CableLog, coil_name
-from .data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK, SavedCable, TestRecords
+from .data.tests import SCAN_MISSING, SCAN_NG, SCAN_OFF, SCAN_OK, SavedCable, TestRecords
 from .domain import (
     LENGTH_DEVICES,
     LOAD_DEVICES,
@@ -138,7 +138,7 @@ class Timings:
 
     load_poll: float = 0.05
     plc_poll: float = 0.2
-    ng_hold: float = 2.0  # how long a failed result stays on screen
+    ng_hold: float = 2.0  # how long a failed result stays on screen, or a good one without a scan
     scan_start: float = 6.0  # wait for the scanner's first character
     scan_finish: float = 3.0  # and then for the rest of the scan
     alert_pulse: float = 5.0
@@ -328,6 +328,7 @@ class TestEngine:
         self._threads: list[threading.Thread] = []
         self.production_started = False  # a cable was tested, so there is work to finish
         self._ending = False
+        self.scans_label = True  # the screen may change it at any time; it counts from the next label
 
     # ----- called by the screen -----
 
@@ -902,13 +903,16 @@ class TestEngine:
         self._emit(CableSaved(True, readings, saved.trace_code))
         self._store_pictures(saved.record_id, check)
 
-        if self._setup.cable_template is not None:
-            self._label_and_scan(saved, readings, when)
+        has_label, is_scanned = self._setup.cable_template is not None, self.scans_label
+        if has_label:
+            self._label_and_scan(saved, readings, when, is_scanned)
         try:
             self._lots.add(saved.trace_code)
         except db.Error as error:
             self._emit(Alert("Lot not saved", f"The lot could not be recorded yet: {error}"))
         self._emit(LotChanged(self._lots.progress))
+        if has_label and not is_scanned:
+            self._stop.wait(self._timings.ng_hold)  # the scan would have given time to see the PASS
 
     def _record(
         self, readings: dict[str, float], when: datetime, check: _CameraCheck | None
@@ -933,7 +937,7 @@ class TestEngine:
         self._printer.send(self._setup.label_printer, label)
 
     def _label_and_scan(
-        self, saved: SavedCable, readings: dict[str, float], when: datetime
+        self, saved: SavedCable, readings: dict[str, float], when: datetime, is_scanned: bool
     ) -> None:
         label = labels.cable_label(
             self._setup.cable_template,
@@ -958,6 +962,9 @@ class TestEngine:
             )
             return
 
+        if not is_scanned:
+            self._save_scan(saved, SCAN_OFF)
+            return
         self._emit(ScanWindow(True))
         if self._wait_for(self._scan_started, self._timings.scan_start):
             self._wait_for(self._scan_done, self._timings.scan_finish)
@@ -970,12 +977,15 @@ class TestEngine:
             result, alert_coil = SCAN_OK, None
         else:
             result, alert_coil = SCAN_NG, self._setup.scan_mismatch_coil
+        self._save_scan(saved, result)
+        if alert_coil is not None and not self._stop.is_set():
+            self._pulse(alert_coil)
+
+    def _save_scan(self, saved: SavedCable, result: str) -> None:
         try:
             self._records.set_scan_result(self._setup.model.part_number, saved.trace_code, result)
         except db.Error as error:
             self._emit(Alert("Scan result not saved", str(error)))
-        if alert_coil is not None and not self._stop.is_set():
-            self._pulse(alert_coil)
         self._emit(ScanRecorded(result))
 
     def _wait_for(self, event: threading.Event, timeout: float = math.inf) -> bool:

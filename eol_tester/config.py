@@ -48,6 +48,7 @@ class Config:
     archive_folder_2: str = ""
     label_printer: str = "EOL_LABEL_PRNTR"
     lot_printer: str = "LOT_LABEL_PRNTR"
+    label_scan: bool = True  # whether the operator scans the label of every good cable
     plc: PortConfig = field(default_factory=PortConfig)
     plc_station_id: int = 1
     lvdt: PortConfig = field(default_factory=PortConfig)
@@ -91,6 +92,7 @@ class Config:
             archive_folder_2=ini.get("station", "archive_folder_2", fallback=""),
             label_printer=ini.get("printers", "label", fallback="EOL_LABEL_PRNTR"),
             lot_printer=ini.get("printers", "lot", fallback="LOT_LABEL_PRNTR"),
+            label_scan=ini.getboolean("labels", "scan", fallback=True),
             plc=port("plc"),
             plc_station_id=ini.getint("plc", "station_id", fallback=1),
             lvdt=port("lvdt"),
@@ -115,6 +117,7 @@ class Config:
             archive_folder_2=self.archive_folder_2,
         )
         put("printers", label=self.label_printer, lot=self.lot_printer)
+        put("labels", scan="yes" if self.label_scan else "no")
         put("plc", port=self.plc.port, baud=self.plc.baud, station_id=self.plc_station_id)
         put("lvdt", port=self.lvdt.port, baud=self.lvdt.baud)
         for n, cell in enumerate(self.loadcells, start=1):

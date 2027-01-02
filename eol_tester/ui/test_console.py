@@ -25,6 +25,7 @@ from .app import App, Screen, add_back_button
 from .camera_view import CameraPopup, CameraView
 from .chart import SURFACE as CHART_SURFACE
 from .chart import HourChart, LineChart
+from .login import ask_login
 from .part_picture import PartPicture
 from .widgets import EDGE, AlertBar, Card, Column, Lamp, ScanEntry, Table, confirm
 
@@ -181,11 +182,15 @@ class TestScreen(Screen):
             self._views[source.upper()] = view
         self._show_idle_cameras()
 
-        scan = tk.LabelFrame(
-            middle, text="PRINTED LABEL SCAN", background=theme.BACKGROUND, foreground=theme.INK, font="EolHead",
-            borderwidth=1, relief="groove", padx=5, pady=4,
-        )  # fmt: skip
+        scan = tk.LabelFrame(middle, background=theme.BACKGROUND, borderwidth=1, relief="groove", padx=5, pady=4)
         scan.grid(row=0, column=2, sticky="ew")
+        # Only for the mouse: a key, or a scanner that sends one, must not switch it.
+        self._scan_is_on = tk.BooleanVar(self)
+        self._scan_switch = ttk.Checkbutton(
+            scan, variable=self._scan_is_on, style="Scan.TCheckbutton", takefocus=False, command=self._switch_scan
+        )
+        scan.configure(labelwidget=self._scan_switch)
+        self._show_scan_setting()
         self._scan = ScanEntry(
             scan,
             on_submit=lambda text: self._engine.submit_scan(text),
@@ -289,6 +294,40 @@ class TestScreen(Screen):
         if not self._scan.instate(["disabled"]):
             self._scan.text.set(text)
             self._scan.submit()
+
+    # ----- the scan of the printed labels, on or off -----
+
+    def _show_scan_setting(self) -> None:
+        is_on = self.context.config.label_scan
+        self._scan_is_on.set(is_on)
+        self._scan_switch.configure(text="PRINTED LABEL SCAN" if is_on else "PRINTED LABEL SCAN - OFF")
+
+    def _switch_scan(self) -> None:
+        """For those who can log in. It stays as it is set, also after a restart."""
+        wanted = self._scan_is_on.get()
+        self._show_scan_setting()  # until somebody has logged in
+        config, word = self.context.config, "on" if wanted else "off"
+        user = ask_login(self, self.context.employees, f"to switch the label scan {word}")
+        for box in (self._scan, self._employee, self._alc):  # the one that was waiting for a code
+            if box.instate(["!disabled"]):
+                box.focus_set()
+                break
+        if user is None:
+            return
+        config.label_scan = wanted
+        try:
+            config.save()
+        except OSError as error:
+            config.label_scan = not wanted
+            messagebox.showerror(
+                "Printed label scan", f"The setting could not be saved, so nothing has changed.\n\n{error}", parent=self
+            )
+            return
+        if self._engine:
+            self._engine.scans_label = wanted
+        self._show_scan_setting()
+        part = self._setup.model.part_number if self._setup else ""
+        self.context.actions.add("LABEL_SCAN_" + word.upper(), employee=user, part=part)
 
     # ----- starting -----
 
@@ -598,6 +637,7 @@ class TestScreen(Screen):
                 self._alerts.remove("scan")  # it was about the previous cable
                 self._show_specs(results)
                 self._next.state(["disabled"])
+                self._scan_switch.state(["disabled"])  # until the cable is finished
                 if not self._engine.expects_ng_cable:
                     self._show_verdict(ok, cameras)
             case events.CableSaved(ok, readings, trace_code):
@@ -608,6 +648,8 @@ class TestScreen(Screen):
                     self._show_cables()
             case events.ScanWindow(is_open):
                 if is_open:
+                    if self.app.login:  # somebody is about to switch the scan: this label comes first
+                        self.app.login.destroy()
                     self._scan.open()
                     self._say("PASS - scan the printed label", theme.GOOD)
                 else:
@@ -639,6 +681,7 @@ class TestScreen(Screen):
                     self._say("Ready for the next cable")
                 if not self._ending:
                     self._next.state(["!disabled"])
+                    self._scan_switch.state(["!disabled"])
             case events.EndingValidated():
                 self._has_ended = True
                 if not self._is_asking:
@@ -654,6 +697,7 @@ class TestScreen(Screen):
             self.app.show(TestScreen)
             return
         self._ending = True
+        self._scan_switch.state(["disabled"])
         self._engine.validate_ending()
         # A cable may have been tested while the question was open; its messages come first then.
         if not self._next.instate(["disabled"]):

@@ -29,6 +29,8 @@ After a PASS, the box **Printed label scan** opens. Start scanning the printed l
 
 A cable with scan result NG or \*\*\* still counts as a good cable in the lot.
 
+**To switch the scan off or on:** click the tick beside **Printed label scan** on the test screen, and log in. It works between two cables, and it stays as you set it, also after a restart. While it is off, the labels are still printed, but nothing checks that the right one is on the cable. The result of these cables is **OFF**. The login history shows who switched it.
+
 ## Camera checks
 
 The test screen has a frame for each camera with its live picture. Under the picture is its result, and below that what each check found. **ON** means that the camera checks the cables, **OFF** that it does not. A cable passes only when the cameras that are on pass it too.
@@ -170,4 +172,4 @@ You need a login.
 
 **Home picture** is the picture beside the buttons of the main menu. Click **Choose picture…** and pick a file. The station keeps its own copy. A wide picture fits best; it is always shown completely. **Use the original** brings the first picture back.
 
-**Login history** lists who logged in and what they did, the newest first: changes of parts, limits, employees, ports, cameras and lot sizes, lot labels that were printed again, archived results, and the start and end of testing each part. Choose the dates, the employee and what to show, and click **Search**. Logins that were refused are red. Click a line to read all of its details below the list.
+**Login history** lists who logged in and what they did, the newest first: changes of parts, limits, employees, ports, cameras and lot sizes, lot labels that were printed again, the label scan switched on or off, archived results, and the start and end of testing each part. Choose the dates, the employee and what to show, and click **Search**. Logins that were refused are red. Click a line to read all of its details below the list.
