@@ -64,20 +64,44 @@ def show_limits(app, size, descriptions):
     return screen
 
 
-def test_the_limits_are_as_large_as_the_window_allows(app):
-    three, six = ["Shift conduit"] * 3, ["Shift conduit"] * 6
-    screen = show_limits(app, "1500x840+0+0", three)
-    largest, height = screen._spec_size, screen._spec_table.winfo_height()
-    assert screen._cables.winfo_height() >= 130  # there is still room for the last cables
+def test_the_frame_of_the_limits_keeps_its_size(app):
+    """Without a part and with every part; only the text follows from the number of limits."""
+    app.geometry("1500x840+0+0")
+    app.show(TestScreen)
+    app.update()
+    app.update()
+    frame = app._screen._spec_table.winfo_height()
+    assert len(app._screen._spec_table.tree.get_children()) == len(DEVICES)  # an empty grid
+    sizes = []
+    for count in (1, 3, 6, 8):
+        screen = show_limits(app, "1500x840+0+0", ["Shift conduit"] * count)
+        assert screen._spec_table.winfo_height() == frame
+        assert screen._cables.winfo_height() >= 80  # there is still room for the last cables
+        sizes.append(screen._spec_size)
+    assert sizes == sorted(sizes, reverse=True) and sizes[0] > sizes[-1] > 11
     app.geometry("1180x700")
     app.update()
     app.update()
-    assert screen._spec_size < largest and screen._spec_table.winfo_height() < height
+    assert screen._spec_size < sizes[-1] and screen._spec_table.winfo_height() < frame
     app.geometry("1500x840")
     app.update()
     app.update()
-    assert screen._spec_size == largest and screen._spec_table.winfo_height() == height
-    assert 11 < show_limits(app, "1500x840+0+0", six)._spec_size < largest
+    assert screen._spec_size == sizes[-1] and screen._spec_table.winfo_height() == frame
+
+
+def test_the_limits_have_lines_between_the_columns_and_the_rows(app):
+    table = show_limits(app, "1500x840+0+0", ["Shift conduit"] * 8)._spec_table
+    tree, rows = table.tree, table.tree.get_children()
+    assert len(table._lines) == len(table.columns) - 1
+    for line, column in zip(table._lines, table.columns[1:]):
+        x, _, _, _ = tree.bbox(rows[0], column.key)
+        assert line.winfo_x() == x - 1 and line.winfo_height() == tree.winfo_height() - 4
+        # The columns cannot be pulled wider, which would leave the lines behind.
+        assert tree.identify_region(x - 1, 10) == "separator"
+        assert table._keep_widths(SimpleNamespace(x=x - 1, y=10)) == "break"
+    assert "Spec.Treeview.line" in str(ttk.Style(app).layout("Spec.Treeview.Row"))
+    _, y, _, height = tree.bbox(rows[-1])
+    assert y + height == tree.winfo_height() - 2  # the rows fill the frame
 
 
 @pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))

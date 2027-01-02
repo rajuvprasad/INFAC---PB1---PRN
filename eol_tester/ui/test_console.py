@@ -26,12 +26,12 @@ from .camera_view import CameraPopup, CameraView
 from .chart import SURFACE as CHART_SURFACE
 from .chart import HourChart, LineChart
 from .part_picture import PartPicture
-from .widgets import AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
+from .widgets import EDGE, AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
-SPEC_SIZES = range(20, 8, -1)  # of the text in the table of the limits, the best first
-CABLES_HEIGHT = 140  # what the text leaves to the list of cables: its heading and the last four
-CABLES_LEAST = 66  # the same for the smallest sizes
+SPEC_SIZES = range(22, 9, -1)  # of the text in the table of the limits, the best first
+SPEC_ROWS = len(DEVICES)  # the most a part can have: there is always room for them
+SPEC_SHARE = 0.76  # of the height that the table of the limits has together with the list of cables
 NEXT_MODEL = "CLICK HERE TO MOVE TO NEXT MODEL"
 
 # Lamp -> (name of the OK coil, name of the NG coil)
@@ -152,12 +152,14 @@ class TestScreen(Screen):
                 Column("actual", "ACTUAL", 80),
                 Column("result", "RESULT", 70),
             ],
-            height=3,
+            height=SPEC_ROWS,
             style="Spec.Treeview",
-            empty="The limits of the part appear here.",
+            lines=True,
         )
         self._spec_table.grid(row=0, column=0, sticky="ew")
+        self._spec_table.show([{}] * SPEC_ROWS)  # an empty grid, until there is a part
         self._spec_size = 0
+        self._spec_look: tuple[int, int, int] | None = None
         parent.bind("<Configure>", lambda _: self._fit_specs())
 
         # The cameras, and beside them the label scan and the lot.
@@ -432,10 +434,14 @@ class TestScreen(Screen):
         self._message.configure(text=text, background=colour)
 
     def _fit_specs(self) -> None:
-        """Show the limits as large as the window allows: they are read from a distance."""
+        """Show the limits as large as their frame allows: they are read from a distance.
+
+        The height of the frame follows from the window alone. With every part, and without one,
+        it is the same, and the rows share it.
+        """
         table, parent = self._spec_table, self._spec_table.master
         specs = [_spec_row(spec) for spec in self._setup.model.specs] if self._setup else []
-        rows = max(3, len(specs))
+        rows = len(specs) or SPEC_ROWS
         texts = [*specs, {"actual": "unreadable", "result": "PASS"}]
         width, room = parent.winfo_width() - 4, parent.winfo_height()
         picture = min((width // 4 - 18) * 9 // 16, max((room - 400) // 2, 50))
@@ -445,29 +451,34 @@ class TestScreen(Screen):
             if other not in (table, self._cables):
                 above, below = _pair(other.grid_info()["pady"])
                 room -= other.winfo_reqheight() + above + below
-        family = font.nametofont("EolBold", self).actual("family")
+        head_font = font.nametofont("EolBold", self)
+        family = head_font.actual("family")
+        least = font.Font(self, font=(family, SPEC_SIZES[-1], "bold")).metrics("linespace") + SPEC_SIZES[-1] // 2
+        head = head_font.metrics("linespace") + 2 * 5 + 2 * EDGE  # with its padding, and the outline
+        body = max(int(room * SPEC_SHARE) - head, SPEC_ROWS * least)
+        row_height = body // rows
         for size in SPEC_SIZES:
-            head = ("EolHead", 5) if size < 14 else ("EolBold", 7)
             text_font = font.Font(self, font=(family, size, "bold"))
-            head_font = font.nametofont(head[0], self)
-            row_height = text_font.metrics("linespace") + size * 4 // 5
-            height = rows * row_height + head_font.metrics("linespace") + 2 * head[1] + 4
+            if text_font.metrics("linespace") + size // 2 > row_height:
+                continue
             widths = {
-                column.key: 16 + max(
+                column.key: 20 + max(
                     head_font.measure(column.title), *(text_font.measure(row.get(column.key, "")) for row in texts)
                 )
                 for column in table.columns
             }  # fmt: skip
             too_wide = sum(widths.values()) - width
-            if height <= room - (CABLES_HEIGHT if size > 11 else CABLES_LEAST) and too_wide <= 0:
+            if too_wide <= 0:
                 break
         if too_wide > 0:  # cut a long description short, never the values
             widths["description"] = max(widths["description"] - too_wide, 40)
-        if size != self._spec_size:
-            self._spec_size = size
+        look = (size, row_height, body % rows)
+        if look != self._spec_look:
+            self._spec_size, self._spec_look = size, look
             style = ttk.Style(self)
             style.configure("Spec.Treeview", rowheight=row_height, font=(family, size, "bold"))
-            style.configure("Spec.Treeview.Heading", font=head[0], padding=(4, head[1]))
+            # What is left after equal rows goes to the heading.
+            style.configure("Spec.Treeview.Heading", padding=(4, 5, 4, 5 + body % rows))
         table.tree.configure(height=rows)
         table.set_widths(widths)
 

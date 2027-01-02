@@ -12,6 +12,7 @@ SURFACE = "#ffffff"
 INK = "#1c2430"
 MUTED = "#5c6773"
 LINE = "#cfd6dd"
+GRID = "#a9b4bf"  # between the cells of a table that is read from a distance
 BRAND = "#c4161c"
 BRAND_DARK = "#9c1015"
 ACCENT = "#2b6a9b"  # what has the keyboard focus, and links
@@ -138,8 +139,9 @@ def setup(root: tk.Tk) -> None:
     style.map("Treeview.Heading", background=[("active", HEAD)])
     style.configure("Compact.Treeview", rowheight=26)
     style.configure("Compact.Treeview.Heading", padding=(4, 5))
-    style.configure("Spec.Treeview", rowheight=28, font="EolBold")
-    style.configure("Spec.Treeview.Heading", padding=(4, 5))
+    style.configure("Spec.Treeview", rowheight=28, font="EolBold", bordercolor=GRID)
+    style.configure("Spec.Treeview.Heading", padding=(4, 5), font="EolBold", foreground=INK)
+    shapes.add_row_lines(root, "Spec.Treeview", line=GRID)
     style.configure("TNotebook", background=BACKGROUND, bordercolor=BACKGROUND, lightcolor=BACKGROUND,
                     darkcolor=BACKGROUND, tabmargins=0)  # fmt: skip
     shapes.add_check_box(root, fill=SURFACE, line="#8f9ba7", ticked=ACCENT, off_line="#c4ccd4", off_fill="#e9edf1")

@@ -107,6 +107,9 @@ class AutoScrollbar(ttk.Scrollbar):
         super().set(first, last)
 
 
+EDGE = 2  # the outline of a table
+
+
 class Table(ttk.Frame):
     """A read-only grid. Rows are identified by their position in the list last shown."""
 
@@ -120,7 +123,10 @@ class Table(ttk.Frame):
         on_select: Callable[[int], None] | None = None,
         horizontal: bool = False,
         empty: str = "",
+        lines: bool = False,
     ):
+        """`lines` draws them between the columns, which then keep their widths. Those between the
+        rows come from the style."""
         super().__init__(parent)
         self.columns = columns
         self.tree = ttk.Treeview(
@@ -156,6 +162,10 @@ class Table(ttk.Frame):
         self.tree.tag_configure("band", background=theme.BAND)
         self.tree.tag_configure("good", foreground=theme.GOOD, background=theme.GOOD_SOFT)
         self.tree.tag_configure("bad", foreground=theme.BAD, background=theme.BAD_SOFT)
+        self._lines = [tk.Frame(self.tree, background=theme.GRID) for _ in columns[1:]] if lines else []
+        if lines:
+            self.tree.bind("<Configure>", lambda _: self._place_lines())
+            self.tree.bind("<Button-1>", self._keep_widths)
         self._empty = ttk.Label(self.tree, text=empty, style="Card.Muted.TLabel", justify="center")
         self.show([])
         if on_select:
@@ -198,9 +208,21 @@ class Table(ttk.Frame):
         self.tree.configure(displaycolumns=shown)
         # Tk does not share out the freed space by itself.
         needed = sum(self._widths[key] for key in shown)
-        room = max(self.tree.winfo_width() - 4, needed)
-        for key in shown:
-            self.tree.column(key, width=room * self._widths[key] // needed)
+        room = max(self.tree.winfo_width() - 2 * EDGE, needed)
+        widths = {key: room * self._widths[key] // needed for key in shown}
+        widths[shown[0]] += room - sum(widths.values())  # else Tk shares out what is left, but later
+        for key, width in widths.items():
+            self.tree.column(key, width=width)
+        self._place_lines()
+
+    def _place_lines(self) -> None:
+        right = EDGE
+        for line, key in zip(self._lines, self.tree.cget("displaycolumns")):
+            right += self.tree.column(key, "width")
+            line.place(x=right - 1, y=EDGE, width=1, relheight=1, height=-2 * EDGE)
+
+    def _keep_widths(self, event: tk.Event) -> str | None:
+        return "break" if self.tree.identify_region(event.x, event.y) == "separator" else None
 
     def clear_selection(self) -> None:
         self.tree.selection_remove(*self.tree.selection())

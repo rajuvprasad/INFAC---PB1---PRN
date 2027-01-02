@@ -37,11 +37,24 @@ def register(root: tk.Misc, name: str, image: Image.Image, behind: str | None = 
         wide.paste(image.crop((middle, 0, middle + 1, height)).resize((widen, height)), (middle, 0))
         wide.paste(image.crop((middle, 0, image.width, height)), (middle + widen, 0))
         image = wide
+    return _photo(root, name, image)
+
+
+def _photo(root: tk.Misc, name: str, image: Image.Image) -> str:
     data = io.BytesIO()
     image.save(data, "PNG")
     # Created through Tk directly: a PhotoImage object would delete the picture when collected.
     root.tk.call("image", "create", "photo", name, "-data", data.getvalue())
     return name
+
+
+def add_row_lines(root: tk.Misc, style_name: str, line: str) -> None:
+    """A line above every row of a table, which ttk does not have by itself."""
+    style, element = ttk.Style(root), f"{style_name}.line"
+    # As high as the line and without transparency: ttk repeats it over the row, which takes time.
+    style.element_create(element, "image", _photo(root, element, Image.new("RGB", (400, 1), line)), sticky="we")
+    row = ("Treeitem.row", {"sticky": "nswe"})
+    style.layout(f"{style_name}.Row", [row, (element, {"side": "top", "sticky": "we"})])
 
 
 def _box(
