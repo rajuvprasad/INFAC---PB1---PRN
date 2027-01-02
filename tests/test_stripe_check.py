@@ -64,6 +64,9 @@ class StripeCheckTests(unittest.TestCase):
             self.assertEqual(judged(good[:-1] + bad[:1] + good), "OK")   # a fresh set
             self.assertEqual(judged(good[:-1] + bad[:1] + good[:2]), "NG")
             self.assertEqual(judged(good[:2]), "ERROR")
+            self.assertEqual(judged(good[:1]), "OK")    # the one picture of a test
+            self.assertEqual(judged(bad[:1]), "NG")
+            self.assertEqual(judged([cable()[:, :700]]), "ERROR")       # of another size
             self.assertEqual(judged([]), "ERROR")
 
     def setUp(self):

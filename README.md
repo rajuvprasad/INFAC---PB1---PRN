@@ -134,10 +134,11 @@ not checked.
 screen shows the camera checks on the picture of the part, in place of the sensor labels. A part that no
 camera checks still shows its sensor labels, if it has any and `InputSensors.txt` is filled in.
 
-**When the pictures are taken.** With `PushButtonPLCAddress.txt`, when the operator presses the start
-button, so the cable can be taken out as soon as the machine is done. If the cameras then find no
-cable, nothing is saved. Without the file, the pictures are taken when the lengths arrive, and the
-message bar asks the operator to leave the cable in place.
+**When the pictures are taken.** Each camera takes one picture of a cable, and all its checks judge that
+one. With `PushButtonPLCAddress.txt` it is taken when the operator presses the start button, so the cable
+can be taken out as soon as the machine is done. If the cameras then find no cable, nothing is saved.
+Without the file, it is taken when the lengths arrive, and the message bar asks the operator to leave the
+cable in place.
 
 **Signal to the PLC.** Nothing is sent unless `VisionResultPLCAddress.txt` exists. Then the first coil is
 on after OK and the second after NG or ERROR, until the cable is finished. The PLC program has to be made

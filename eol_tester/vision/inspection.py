@@ -16,7 +16,7 @@ from .part_inspection.vision_controller import VisionController
 from .stripes import stripe_check
 
 STRIPES, OBJECT, OPTICAL = "STRIPES", "OBJECT", "OPTICAL"
-PICTURES = 3  # frames taken of a cable; the stripe check needs more
+PICTURES = 1  # taken of a cable by each camera
 
 # A stripe group's cable region and stripes, by the group's verdict (BGR)
 _REGION_INK = {"OK": (0, 160, 0), "NG": (0, 0, 255), "ERROR": (0, 165, 255)}
@@ -80,20 +80,14 @@ class Inspector:
     # ----- one cable -----
 
     def take(self) -> dict[str, list[np.ndarray]]:
-        """Pictures from every camera at once, taken when nothing in them moves any more.
-
-        A camera that gives no picture has an empty list.
-        """
+        """One new picture from every camera, all at once: a second one could already show the
+        machine pulling. A camera that gives no picture has an empty list."""
         pictures: dict[str, list[np.ndarray]] = {source: [] for source in self.sources}
 
         def take_one(source: str) -> None:
-            count = PICTURES
-            if any(name == STRIPES for name, _ in self._checks[source]):
-                # A second set to go by when the frames of the first disagree
-                count = 2 * stripe_check.FRAMES_REQUIRED
             try:
                 self._reopen_if_lost(source)
-                pictures[source], _ = camera.take_still(*load_camera_config(source), count)
+                pictures[source], _ = camera.take_still(*load_camera_config(source), PICTURES)
             except Exception as error:
                 print(f"[{source.upper()}] could not take pictures: {error}")
 

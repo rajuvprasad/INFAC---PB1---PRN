@@ -1,5 +1,7 @@
 """The checks of a cable, from the camera's pictures to the verdicts. The cameras are drawn."""
 
+import time
+
 import cv2
 import numpy as np
 import pytest
@@ -64,6 +66,35 @@ def test_a_good_cable(inspector, vision_folder):
     stored = inspector.stored_picture(first)
     picture = cv2.imdecode(np.frombuffer(stored, np.uint8), cv2.IMREAD_COLOR)
     assert picture.shape == (450, 800, 3)
+
+
+def test_one_picture_is_taken_even_when_the_machine_moves(inspector, cameras, monkeypatch):
+    """The stripes used to need five pictures in which the cable lies still."""
+    moving = iter(range(0, 10_000, 7))
+    monkeypatch.setattr(
+        fake_camera._Capture, "read",
+        lambda self: (time.sleep(0.003), (True, np.roll(cameras.pictures[self._index], next(moving) % 90, axis=1)))[1],
+    )  # fmt: skip
+    pictures = inspector.take()
+    assert [len(taken) for taken in pictures.values()] == [1, 1]
+    first, _ = inspector.judge(pictures)
+    assert (first.verdict, first.readings[0].text) == ("PASS", "yellow x3")
+
+
+def test_the_picture_is_newer_than_the_start(inspector, cameras):
+    assert check(inspector)[0].verdict == "PASS"
+    cameras.pictures[0] = striped_cable((370, 400), seed=51)
+    time.sleep(0.05)  # the picture that was being read
+    assert check(inspector)[0].verdict == "NG"
+
+
+def test_the_picture_of_a_bad_cable_is_kept_to_look_into(inspector, cameras, vision_folder):
+    cameras.pictures[0] = bench(seed=52)
+    check(inspector)
+    assert list(vision_folder.glob("vision_captures/*/*_cam1*raw.png"))
+    cameras.pictures[0] = striped_cable((370, 400), seed=51)
+    check(inspector)
+    assert (vision_folder / "logs" / "stripe_read_failed" / "ng_cam1.png").is_file()
 
 
 def test_a_missing_stripe_and_no_foam(inspector, cameras):

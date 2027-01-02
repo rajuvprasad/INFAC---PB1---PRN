@@ -22,7 +22,8 @@ into the OK / NG / ERROR the test console shows.
     cable, so its stripes are looked for along the whole cable ROI; with
     several groups each keeps to its own stripes ROI, so one group isn't
     taken for another.
-  - A live OK requires all groups to pass on the same steady frames.
+  - In a test all groups have to pass on the one picture taken of the cable.
+    A live OK, as in Run Test, requires them to pass on the same steady frames.
     A wrong colour, count or spacing gives NG. A picture that can't be
     judged reliably (blur, glare, something over the cable) gives ERROR.
 
@@ -883,7 +884,7 @@ def inspect(check: StripeCheck, part_number: str,
 
     By default judges fresh frames from the check's camera (see _inspect_live). Pass `frame` to
     judge a still image instead, or `frames` the camera took one after another
-    to judge those as if they came from it now.
+    to judge those as if they came from it now. A single one is judged by itself.
     """
     start = time.time()
 
@@ -913,7 +914,9 @@ def inspect(check: StripeCheck, part_number: str,
         return _error(f"The stripe model for '{part_number}' has no stripe groups")
 
     live = frame is None
-    if not live:
+    if frames is not None and len(frames) == 1:
+        frame = frames[0]
+    if frame is not None:
         if frame.ndim != 3 or frame.shape[2] != 3 or frame.dtype != np.uint8:
             return _error("The stripe check needs an 8-bit colour picture.")
         if (frame.shape[1], frame.shape[0]) != (fw, fh):
