@@ -2,7 +2,7 @@
 
 import io
 from datetime import date, datetime
-from tkinter import ttk
+from tkinter import font, ttk
 from types import SimpleNamespace
 
 import pytest
@@ -73,7 +73,6 @@ def test_the_frame_of_the_limits_keeps_its_size(app):
     app.update()
     app.update()
     frame = app._screen._spec_table.winfo_height()
-    assert len(app._screen._spec_table.tree.get_children()) == len(DEVICES)  # an empty grid
     sizes = []
     for count in (1, 3, 6, 8):
         screen = show_limits(app, "1500x840+0+0", ["Shift conduit"] * count)
@@ -91,19 +90,41 @@ def test_the_frame_of_the_limits_keeps_its_size(app):
     assert screen._spec_size == sizes[-1] and screen._spec_table.winfo_height() == frame
 
 
-def test_the_limits_have_lines_between_the_columns_and_the_rows(app):
+def test_the_grid_of_the_limits_comes_with_the_data(app):
+    app.geometry("1500x840+0+0")
+    app.show(TestScreen)
+    app.update()
+    table = app._screen._spec_table
+    assert not table.tree.get_children() and not table._empty.winfo_ismapped()
+    assert not any(table.tree.heading(column.key, "image") for column in table.columns)
+
     table = show_limits(app, "1500x840+0+0", ["Shift conduit"] * 8)._spec_table
     tree, rows = table.tree, table.tree.get_children()
-    assert len(table._lines) == len(table.columns) - 1
-    for line, column in zip(table._lines, table.columns[1:]):
+    lines = "Spec.Treeview.lines"  # the picture of them, as Tk has it
+    _, _, _, row_height = tree.bbox(rows[0])
+    assert app.tk.call("image", "width", lines) == tree.winfo_width() - 4
+    assert app.tk.call("image", "height", lines) == row_height
+    for column in table.columns[1:]:
         x, _, _, _ = tree.bbox(rows[0], column.key)
-        assert line.winfo_x() == x - 1 and line.winfo_height() == tree.winfo_height() - 4
+        # One line, at the end of the column before, also beside the heading.
+        is_clear = [app.tk.call(lines, "transparency", "get", x - 2 + near, row_height // 2) for near in (-2, -1, 0)]
+        assert is_clear == [True, False, True]
         # The columns cannot be pulled wider, which would leave the lines behind.
         assert tree.identify_region(x - 1, 10) == "separator"
         assert table._keep_widths(SimpleNamespace(x=x - 1, y=10)) == "break"
-    assert "Spec.Treeview.line" in str(ttk.Style(app).layout("Spec.Treeview.Row"))
+    assert all(tree.heading(column.key, "image") for column in table.columns[:-1])
     _, y, _, height = tree.bbox(rows[-1])
     assert y + height == tree.winfo_height() - 2  # the rows fill the frame
+    assert font.Font(app, font=ttk.Style(app).lookup("Spec.Treeview", "font")).actual("weight") == "normal"
+
+    for size in ("1300x800", "1403x800", "1500x840"):  # the lines stay with the columns
+        app.geometry(size)
+        app.update()
+        widths = [tree.column(column.key, "width") for column in table.columns]
+        assert table._grid[0] == widths and sum(widths) == tree.winfo_width() - 4
+
+    table.show([])
+    assert not any(tree.heading(column.key, "image") for column in table.columns)
 
 
 @pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))

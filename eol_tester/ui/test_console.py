@@ -161,10 +161,9 @@ class TestScreen(Screen):
             ],
             height=SPEC_ROWS,
             style="Spec.Treeview",
-            lines=True,
+            has_grid=True,
         )
         self._spec_table.grid(row=0, column=0, sticky="ew")
-        self._spec_table.show([{}] * SPEC_ROWS)  # an empty grid, until there is a part
         self._spec_size = 0
         self._spec_look: tuple[int, int, int] | None = None
         parent.bind("<Configure>", lambda _: self._fit_specs())
@@ -456,12 +455,12 @@ class TestScreen(Screen):
             room -= above + below + (0 if other in (table, self._cables) else other.winfo_reqheight())
         head_font = font.nametofont("EolBold", self)
         family = head_font.actual("family")
-        least = font.Font(self, font=(family, SPEC_SIZES[-1], "bold")).metrics("linespace") + SPEC_SIZES[-1] // 2
+        least = font.Font(self, font=(family, SPEC_SIZES[-1])).metrics("linespace") + SPEC_SIZES[-1] // 2
         head = head_font.metrics("linespace") + 2 * 5 + 2 * EDGE  # with its padding, and the outline
         body = max(int(room * SPEC_SHARE) - head, SPEC_ROWS * least)
         row_height = body // rows
         for size in SPEC_SIZES:
-            text_font = font.Font(self, font=(family, size, "bold"))
+            text_font = font.Font(self, font=(family, size))
             if text_font.metrics("linespace") + size // 2 > row_height:
                 continue
             widths = {
@@ -479,11 +478,12 @@ class TestScreen(Screen):
         if look != self._spec_look:
             self._spec_size, self._spec_look = size, look
             style = ttk.Style(self)
-            style.configure("Spec.Treeview", rowheight=row_height, font=(family, size, "bold"))
+            style.configure("Spec.Treeview", rowheight=row_height, font=(family, size))
             # What is left after equal rows goes to the heading.
             style.configure("Spec.Treeview.Heading", padding=(4, 5, 4, 5 + body % rows))
         table.tree.configure(height=rows)
         table.set_widths(widths)
+        table.set_grid(row_height, head - 2 * EDGE + body % rows)
 
     def _show_specs(self, results: list[SpecResult] | None) -> None:
         rows = []

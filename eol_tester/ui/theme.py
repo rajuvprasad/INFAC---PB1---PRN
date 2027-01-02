@@ -139,9 +139,9 @@ def setup(root: tk.Tk) -> None:
     style.map("Treeview.Heading", background=[("active", HEAD)])
     style.configure("Compact.Treeview", rowheight=26)
     style.configure("Compact.Treeview.Heading", padding=(4, 5))
-    style.configure("Spec.Treeview", rowheight=28, font="EolBold", bordercolor=GRID)
+    style.configure("Spec.Treeview", rowheight=28, bordercolor=GRID)
     style.configure("Spec.Treeview.Heading", padding=(4, 5), font="EolBold", foreground=INK)
-    shapes.add_row_lines(root, "Spec.Treeview", line=GRID)
+    shapes.add_grid(root, "Spec.Treeview")
     style.configure("TNotebook", background=BACKGROUND, bordercolor=BACKGROUND, lightcolor=BACKGROUND,
                     darkcolor=BACKGROUND, tabmargins=0)  # fmt: skip
     shapes.add_check_box(root, fill=SURFACE, line="#8f9ba7", ticked=ACCENT, off_line="#c4ccd4", off_fill="#e9edf1")

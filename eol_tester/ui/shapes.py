@@ -48,13 +48,35 @@ def _photo(root: tk.Misc, name: str, image: Image.Image) -> str:
     return name
 
 
-def add_row_lines(root: tk.Misc, style_name: str, line: str) -> None:
-    """A line above every row of a table, which ttk does not have by itself."""
-    style, element = ttk.Style(root), f"{style_name}.line"
-    # As high as the line and without transparency: ttk repeats it over the row, which takes time.
-    style.element_create(element, "image", _photo(root, element, Image.new("RGB", (400, 1), line)), sticky="we")
-    row = ("Treeitem.row", {"sticky": "nswe"})
-    style.layout(f"{style_name}.Row", [row, (element, {"side": "top", "sticky": "we"})])
+def add_grid(root: tk.Misc, style_name: str) -> None:
+    """Lets the rows and the headings of a table show the lines that draw_grid() makes for them.
+
+    They are drawn together with the text. Lines on top of a table would flicker when it changes.
+    """
+    style, element = ttk.Style(root), f"{style_name}.lines"
+    _photo(root, element, Image.new("RGBA", (1, 1)))
+    _photo(root, f"{element}.heading", Image.new("RGBA", (1, 1)))
+    style.element_create(element, "image", element, sticky="nswe")
+    whole = {"sticky": "nswe"}
+    style.layout(f"{style_name}.Row", [("Treeitem.row", whole), (element, whole)])
+    text = ("Treeheading.padding", {"sticky": "nswe", "children": [("Treeheading.text", {"sticky": "we"})]})
+    style.layout(
+        f"{style_name}.Heading",
+        [("Treeheading.cell", whole), ("Treeheading.image", {"side": "right", "sticky": "ns"}), text],
+    )
+
+
+def draw_grid(root: tk.Misc, style_name: str, widths: list[int], row_height: int, heading: int, line: str) -> str:
+    """The lines of one row: above it, and between its columns. Returns the picture of the line beside
+    a heading."""
+    row = Image.new("RGBA", (sum(widths), row_height), (0, 0, 0, 0))
+    draw, right = ImageDraw.Draw(row), 0
+    draw.line((0, 0, row.width, 0), fill=line)
+    for width in widths[:-1]:
+        right += width
+        draw.line((right - 1, 0, right - 1, row_height), fill=line)
+    _photo(root, f"{style_name}.lines", row)
+    return _photo(root, f"{style_name}.lines.heading", Image.new("RGB", (1, heading), line))
 
 
 def _box(

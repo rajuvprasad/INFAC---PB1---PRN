@@ -15,7 +15,7 @@ from typing import Any, Callable, Iterable
 
 from PIL import Image
 
-from . import theme
+from . import shapes, theme
 from .icons import icon
 
 
@@ -123,15 +123,15 @@ class Table(ttk.Frame):
         on_select: Callable[[int], None] | None = None,
         horizontal: bool = False,
         empty: str = "",
-        lines: bool = False,
+        has_grid: bool = False,
     ):
-        """`lines` draws them between the columns, which then keep their widths. Those between the
-        rows come from the style."""
+        """`has_grid` needs a style with shapes.add_grid(). Its columns cannot be pulled wider."""
         super().__init__(parent)
         self.columns = columns
         self.tree = ttk.Treeview(
             self,
             columns=[c.key for c in columns],
+            displaycolumns=[c.key for c in columns],
             show="headings",
             height=height,
             style=style,
@@ -162,9 +162,11 @@ class Table(ttk.Frame):
         self.tree.tag_configure("band", background=theme.BAND)
         self.tree.tag_configure("good", foreground=theme.GOOD, background=theme.GOOD_SOFT)
         self.tree.tag_configure("bad", foreground=theme.BAD, background=theme.BAD_SOFT)
-        self._lines = [tk.Frame(self.tree, background=theme.GRID) for _ in columns[1:]] if lines else []
-        if lines:
-            self.tree.bind("<Configure>", lambda _: self._place_lines())
+        self._grid_heights: tuple[int, int] | None = None  # of a row and of the heading
+        self._grid: Any = None  # the sizes it was drawn for
+        if has_grid:
+            # Tk would give the columns their new widths only after this, and the lines would be off.
+            self.tree.bind("<Configure>", lambda _: self.show_columns(self.tree.cget("displaycolumns")))
             self.tree.bind("<Button-1>", self._keep_widths)
         self._empty = ttk.Label(self.tree, text=empty, style="Card.Muted.TLabel", justify="center")
         self.show([])
@@ -196,6 +198,26 @@ class Table(ttk.Frame):
             self._empty.place(relx=0.5, rely=0.5, anchor="center")
         else:
             self._empty.place_forget()
+        self._draw_grid()
+
+    def set_grid(self, row_height: int, heading_height: int) -> None:
+        self._grid_heights = row_height, heading_height
+        self._draw_grid()
+
+    def _draw_grid(self) -> None:
+        """The lines come and go with the rows: an empty table has none."""
+        if not self._grid_heights:
+            return
+        keys = self.tree.cget("displaycolumns")
+        widths = [self.tree.column(key, "width") for key in keys] if self.tree.get_children() else []
+        if self._grid == (widths, self._grid_heights):
+            return
+        self._grid = widths, self._grid_heights
+        line = ""
+        if widths:
+            line = shapes.draw_grid(self, self.tree.cget("style"), widths, *self._grid_heights, theme.GRID)
+        for key in keys[:-1]:
+            self.tree.heading(key, image=line)
 
     def set_widths(self, widths: dict[str, int]) -> None:
         """Share out the width of the table in these proportions."""
@@ -213,13 +235,7 @@ class Table(ttk.Frame):
         widths[shown[0]] += room - sum(widths.values())  # else Tk shares out what is left, but later
         for key, width in widths.items():
             self.tree.column(key, width=width)
-        self._place_lines()
-
-    def _place_lines(self) -> None:
-        right = EDGE
-        for line, key in zip(self._lines, self.tree.cget("displaycolumns")):
-            right += self.tree.column(key, "width")
-            line.place(x=right - 1, y=EDGE, width=1, relheight=1, height=-2 * EDGE)
+        self._draw_grid()
 
     def _keep_widths(self, event: tk.Event) -> str | None:
         return "break" if self.tree.identify_region(event.x, event.y) == "separator" else None
