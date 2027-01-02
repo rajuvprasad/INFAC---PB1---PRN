@@ -44,7 +44,7 @@ def test_the_part_can_be_tested_and_edited(station):
     _, setup = start(station)
     assert setup.model == part and [spec.device for spec in part.specs] == ["L1", "P1", "P2"]
     # What Model settings asks for before it saves a part.
-    assert part.model_name and part.plc_address and part.label_template and part.sensors[0].is_used
+    assert part.model_name and part.plc_address and part.label_template
     assert (demo.DEMO_DIR / "cable.png").samefile(part.image_path)
 
 
@@ -60,7 +60,8 @@ def test_a_second_run_keeps_what_was_changed(station):
 def test_what_was_empty_is_filled_in_later(station):
     part = seed.add_part(station)
     problems = "\n".join(seed.still_missing(station, part))
-    for name in ("EmployeeCodes", "InputSensors", "ProcessStatus", "ProgramSelection", "LotLabel", "STARTING_ENTRY"):
+    assert "InputSensors" not in problems, "a machine may have no sensors"
+    for name in ("EmployeeCodes", "ProcessStatus", "ProgramSelection", "LotLabel", "STARTING_ENTRY"):
         assert name in problems
     with pytest.raises(SessionError):
         start(station)

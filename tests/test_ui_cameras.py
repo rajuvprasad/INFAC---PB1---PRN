@@ -53,6 +53,11 @@ def shown(view):
     return [text for text in (label.cget("text") for label in (view._strip, *view._lines)) if text]
 
 
+def on_picture(screen):
+    """The labels on the picture of the part."""
+    return [text for _, text, _ in screen._picture._labels.values()]
+
+
 def rows(app):  # noqa: F811
     return app.context.database.query("SELECT ID, TD_OVERALL_STATUS, CAM1, CAM2 FROM TBL_TEST_DATA ORDER BY ID")
 
@@ -73,19 +78,23 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
     wait_until(app, lambda: first._photo is not None)
 
     wait_until(app, lambda: screen.ready_count >= 1)
+    assert on_picture(screen) == ["CAM1 STRIPES"], "instead of the sensor labels of the part"
     screen._simulate(True)  # the cameras check the first cable too
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
-    assert shown(first)[0] == "PASS"
+    assert shown(first)[0] == "PASS" and on_picture(screen) == ["CAM1 STRIPES PASS"]
     assert first._held is not None and screen._popup is None
     screen._simulate_scan(screen._last_trace_code)
     wait_until(app, lambda: screen.ready_count >= 2)
     assert first._held is None, "live again for the next cable"
+    assert on_picture(screen) == ["CAM1 STRIPES"]
 
     cameras.pictures[0] = striped_cable((370, 400), seed=51)
+    said, say = {}, screen._say  # what is shown beside each message: a busy computer may miss those two seconds
+    screen._say = lambda text, *colour: (said.update({text: (shown(first), on_picture(screen))}), say(text, *colour))
     screen._simulate(True)
     wait_until(app, lambda: screen._popup is not None)
-    wait_until(app, lambda: screen._message.cget("text") == "NG - CAM1")
-    assert shown(first) == ["NG", "STRIPES NG  yellow x2"]
+    wait_until(app, lambda: "NG - CAM1" in said)
+    assert said["NG - CAM1"] == (["NG", "STRIPES NG  yellow x2"], ["CAM1 STRIPES NG"])
     wait_until(app, lambda: screen.ready_count >= 3)
     assert shown(first) == ["ON", "STRIPES NG  yellow x2"], "in grey: it is about the last cable"
 

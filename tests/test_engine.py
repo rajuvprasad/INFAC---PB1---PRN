@@ -495,6 +495,24 @@ def test_sensor_and_plc_state_reach_the_screen(session):
     assert status.coils["home"] and not status.coils["auto"]
 
 
+@pytest.mark.parametrize("has_labels", [True, False])
+def test_a_test_runs_without_fixture_sensors(db, station, has_labels):
+    (station / "InputSensors.txt").write_text("")
+    if not has_labels:
+        db.execute("DELETE FROM TBL_MODEL_LABEL_DETAILS")
+    session = Session(db, station, datetime(2026, 3, 5, 10, 0, 0))
+    session.start_production()
+    assert session.wait(ev.MachineStatus).sensors == {}
+    assert session.good_cable() == "OK"
+    session.engine.stop()
+
+
+def test_a_sensor_without_an_address_is_explained(db, station):
+    (station / "InputSensors.txt").write_text("X0400")  # the part uses the second one
+    with pytest.raises(SessionError, match="fewer addresses"):
+        Session(db, station, datetime(2026, 3, 5))
+
+
 def test_a_lost_plc_is_reported_once_and_recovers(session):
     session.engine.start()
     session.wait(ev.MachineStatus)

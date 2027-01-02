@@ -75,7 +75,6 @@ def still_missing(context: AppContext, part: Model) -> list[str]:
         templates.add(lot.template)
     for read in (
         files.employee_codes,
-        files.input_sensors,
         files.process_status,
         files.plc_programs,
         files.machine_on_coil,

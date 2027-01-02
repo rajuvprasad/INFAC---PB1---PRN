@@ -81,9 +81,6 @@ class StationFiles:
             raise StationFileError(f"{name} is missing or empty")
         return parse_address(text)
 
-    def input_sensors(self) -> list[int]:
-        return [parse_address(a) for a in self._required_list("InputSensors.txt")]
-
     def process_status(self) -> StatusAddresses:
         addresses = [parse_address(a) for a in self._required_list("ProcessStatus.txt")]
         expected = len(StatusAddresses.__dataclass_fields__)
@@ -103,6 +100,10 @@ class StationFiles:
         return self._coil("AlertOnNoLabelScan.txt")
 
     # ----- optional -----
+
+    def input_sensors(self) -> list[int]:
+        """The sensors of the fixture; none where the cameras do their work."""
+        return [parse_address(a) for a in self._list("InputSensors.txt")]
 
     def push_button(self) -> PushButton | None:
         """With it, a test can be started on the screen if it is a coil, and the cameras

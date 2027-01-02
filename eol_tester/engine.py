@@ -158,7 +158,7 @@ class SessionSetup:
     employee_code: str
     label_printer: str
     status: StatusAddresses
-    sensor_addresses: dict[str, int]
+    sensor_addresses: dict[str, int]  # empty where the cameras take the place of the sensors
     program_coil: int
     machine_on_coil: int
     scan_mismatch_coil: int

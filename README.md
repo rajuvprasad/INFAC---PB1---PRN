@@ -84,13 +84,13 @@ templates. Lists are separated by commas. PLC addresses are hexadecimal after th
 | File | Content |
 | --- | --- |
 | `EmployeeCodes.txt` | Codes that may operate the machine, besides the employees registered in **Admin** |
-| `InputSensors.txt` | PLC inputs of the fixture sensors, in the order of the 16 sensor labels |
+| `InputSensors.txt` | Optional: PLC inputs of the fixture sensors, in the order of the 16 sensor labels. Leave it empty on a machine without them. Where a [camera](#cameras) checks the part, its checks take their place |
 | `ProcessStatus.txt` | 11 coils: auto, home, 1st pull OK, 1st pull NG, 2nd pull OK, 2nd pull NG, result OK, result NG, camera OK, camera NG, camera on |
 | `ProgramSelectionInPLC.txt` | Coils that select a part's program; each part uses one |
 | `MachineOnPLCCoilAddress.txt` | Coil that is on during a test session |
 | `AlertOnPLCCoilAddress.txt` | Coil switched on when the wrong label was scanned |
 | `AlertOnNoLabelScan.txt` | Coil switched on when no label was scanned |
-| `partlabels.txt` | 16 different names of 3 characters for the sensor labels |
+| `partlabels.txt` | Optional: 16 different names of 3 characters for the sensor labels |
 | `BarcodePrintFileNames.txt` | Cable label templates to choose from; `NO_BARCODE_PRINT_FILE` means no label |
 | `LotLabelPrintFileNames.txt` | Lot label templates to choose from |
 | `EOL_LOG_BOOK_STARTING_ENTRY.prn`, `EOL_LOG_BOOK_ENDING_ENTRY.prn` | Log book labels printed at the start and end of a session |
@@ -129,6 +129,10 @@ settings**; a station without cameras does not need any of this.
 A cable passes when its measured values are within the limits *and* no camera says NG or ERROR. ERROR
 means that the picture could not be judged. The known bad cable at the end of a part is
 not checked.
+
+**Instead of sensors.** Where a camera checks the part, the sensors of the fixture are not read. The test
+screen shows the camera checks on the picture of the part, in place of the sensor labels. A part that no
+camera checks still shows its sensor labels, if it has any and `InputSensors.txt` is filled in.
 
 **When the pictures are taken.** With `PushButtonPLCAddress.txt`, when the operator presses the start
 button, so the cable can be taken out as soon as the machine is done. If the cameras then find no

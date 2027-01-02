@@ -50,7 +50,7 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 - **Message bar**, at the top: what to do next. It turns green for PASS and red for NG.
 - **START**, at the top right: starts the machine, like its own start button. **Keep your hands out of the machine before you click it.** It is grey while the machine is away from its home position, and until the last cable is finished.
 - **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
-- **Labels on the picture**: the sensors of the fixture. Blue is on, orange is off.
+- **Labels on the picture**: what the cameras check on this part. Grey is not checked yet, green is PASS, red is NG, and orange is ERROR or NO CABLE. For a part that no camera checks, they are the sensors of the fixture, if it has any: blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box is about the camera that is connected to the PLC. It is grey when that camera is off, and orange when it reports OK and NG at the same time.
 - **LOAD - GRAPH** and **LENGTH - GRAPH**: the values of the cables tested today. A line that keeps moving towards a limit is a reason to call the Line Supervisor before cables fail. Point at a graph to see the values of one cable.
 - **UPH - GRAPH**: the good cables of this part in each hour of today. *NOW* is the hour that is not over yet, *DAY* is the whole day.
@@ -122,11 +122,11 @@ You need a login.
 
 ## Model settings
 
-You need a login. Click a part in the list to change it, or **New part** to add one. Click **Save part** when all three pages are filled in.
+You need a login. Click a part in the list to change it, or **New part** to add one. Click **Save part** when *Part details* and *Specifications* are filled in.
 
 - **Part details**: fields with \* are required. The part number and ALC code cannot be changed later. Each part has its own PLC address.
 - **Specifications**: one line for each device. L1 to L4 are loads, P1 to P4 are lengths. A cable passes when all its values are within the normal limits, or exactly on them. Fill in the fields and click **Add / replace**. To change a line, click it first.
-- **Sensor labels**: click a line, type the text for on and off, and drag the label to its place on the picture. **Reset all** clears all 16 labels.
+- **Sensor labels**: only for a fixture with sensors. They can stay empty, and where a camera checks the part, its checks are shown instead. To use one, click a line, type the text for on and off, and drag the label to its place on the picture. **Reset all** clears all 16 labels.
 
 When you save a part that already exists, the application lists what you changed. Check the limits, then click **Yes**. It also asks before you leave a part that is not saved.
 

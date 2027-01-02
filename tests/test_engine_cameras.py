@@ -161,6 +161,18 @@ def test_the_known_bad_cable_is_not_shown_to_the_cameras(session, cameras):
     assert cameras.taken == 0 and session.rows() == []
 
 
+def test_the_cameras_take_the_place_of_the_sensors(session, cameras):
+    assert session.setup.model.sensors and session.setup.sensor_addresses == {}
+    assert session.wait(ev.MachineStatus).sensors == {}
+
+
+def test_the_sensors_stay_where_nothing_is_taught(db, station, cameras):  # noqa: F811
+    cameras.checks = {"cam1": [], "cam2": []}
+    session = begin(db, station)
+    assert session.wait(ev.MachineStatus).sensors == {"L1": False}
+    finish(session, cameras)
+
+
 def test_a_camera_without_a_taught_part_leaves_the_result_to_the_plc(session, cameras):
     cameras.says = [result("CAM1", ""), result("CAM2", "")]
     session.rig.coils[CAMERA_OK] = True

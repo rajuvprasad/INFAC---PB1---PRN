@@ -84,7 +84,11 @@ class ModelSettingsScreen(Screen):
         tabs.add(page, text="Part details")
         for caption, note, build in (
             ("Specifications", "A cable passes when every value is within the normal limits.", self._build_specs),
-            ("Sensor labels", "Drag the labels to their place on the picture.", self._build_sensors),
+            (
+                "Sensor labels",
+                "Optional. Where a camera checks the part, its checks are shown instead.",
+                self._build_sensors,
+            ),
         ):
             page = ttk.Frame(tabs, padding=(0, 12, 0, 0))
             card = Card(page, caption, note)
@@ -396,8 +400,6 @@ class ModelSettingsScreen(Screen):
             problem = "Fill in every field marked with * in Part details."
         elif not model.specs:
             problem = "Add at least one specification."
-        elif not any(sensor.is_used for sensor in model.sensors):
-            problem = "Give at least one sensor label a text in Sensor labels."
         else:
             try:
                 parse_address(model.plc_address)

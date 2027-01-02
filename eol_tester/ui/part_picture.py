@@ -1,4 +1,4 @@
-"""The part photo with the fixture's sensor labels on top."""
+"""The part photo with the fixture's sensor labels, or the camera checks, on top."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from PIL import Image
 
 from ..domain import SensorLabel
 from . import theme
+from .camera_view import COLOURS
 from .widgets import photo
 
 # Label positions are stored in the coordinates of the C# screens, where the
@@ -69,6 +70,18 @@ class PartPicture(tk.Canvas):
                 on = states.get(label.label_id, False)
                 text = label.on_text if on else (label.off_text or label.on_text)
                 self._labels[label.label_id] = (label, text, ON_COLOUR if on else OFF_COLOUR)
+        self._draw_labels()
+
+    def set_checks(self, checks: list[tuple[str, str, str]]) -> None:
+        """Show camera checks where the sensor labels would be: camera, check and what was found,
+        which is empty until the cable is judged. Each camera has its own column."""
+        self._labels = {}
+        for column, camera in enumerate(dict.fromkeys(camera for camera, _, _ in checks)):
+            own = [(check, found) for name, check, found in checks if name == camera]
+            for row, (check, found) in enumerate(own):
+                label = SensorLabel(f"{camera} {check}", x=ORIGIN_X + 10 + column * 740, y=ORIGIN_Y + 10 + row * 60)
+                colour = COLOURS.get(found, theme.WARNING) if found else theme.MUTED
+                self._labels[label.label_id] = (label, f"{label.label_id} {found}".strip(), colour)
         self._draw_labels()
 
     # ----- drawing -----

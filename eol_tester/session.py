@@ -56,8 +56,10 @@ def build_engine(
 
     cameras = _cameras(part)
     try:
-        addresses = files.input_sensors()
-        used = [sensor for sensor in model.sensors if sensor.is_used]
+        # Where a camera checks the part, its checks take the place of the fixture's sensors.
+        has_checks = cameras is not None and any(cameras.checks.values())
+        addresses = [] if has_checks else files.input_sensors()
+        used = [sensor for sensor in model.sensors if sensor.is_used] if addresses else []
         if any(sensor.index >= len(addresses) for sensor in used):
             raise StationFileError("InputSensors.txt has fewer addresses than this part uses")
         has_label = model.label_template not in ("", NO_LABEL)

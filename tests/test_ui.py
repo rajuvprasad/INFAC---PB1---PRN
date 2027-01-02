@@ -1,5 +1,6 @@
 """Drives the real windows with the simulated machine. Skipped where there is no display."""
 
+import shutil
 import time
 import tkinter as tk
 from datetime import date
@@ -12,6 +13,7 @@ from eol_tester.config import Config
 from eol_tester.context import AppContext
 from eol_tester.data.employees import Employee
 from eol_tester.data.tests import SCAN_NG, SCAN_OK
+from eol_tester.domain import LotSettings
 from eol_tester.engine import ReadyForCable
 from eol_tester.hardware.rig import RigError
 from eol_tester.hardware.simulator import SimulatedRig
@@ -92,7 +94,7 @@ def wait_until(app, condition, seconds=8):
         time.sleep(0.005)
 
 
-def start_session(app):
+def start_session(app, alc_code="A1"):
     app.show(TestScreen)
     screen = app._screen
     screen.ready_count = 0
@@ -105,13 +107,13 @@ def start_session(app):
     screen._handle = count
     screen._check_employee("1234")
     screen._employee.text.set("1234")
-    screen._start_session("A1")
+    screen._start_session(alc_code)
     return screen
 
 
-def begin_testing(app):
+def begin_testing(app, alc_code="A1"):
     """Up to the first cable. From here on, ready_count is the number of cables that are finished."""
-    screen = start_session(app)
+    screen = start_session(app, alc_code)
     wait_until(app, lambda: screen.ready_count == 1)
     assert screen._message.cget("text") == "Ready for the next cable"
     screen.ready_count = 0
@@ -331,6 +333,41 @@ def test_sensor_labels_can_be_reset(app, monkeypatch):
     screen._reset_sensors()
     assert len(screen._sensors) == 16 and not any(sensor.is_used for sensor in screen._sensors)
     assert screen._sensor_texts["on_text"].get() == ""
+    screen._save()
+    assert not any(sensor.is_used for sensor in app.context.models.by_part_number("CBL-1001").sensors)
+
+
+def test_a_part_without_sensor_labels_can_be_saved_and_tested(app, dialogs, tmp_path, monkeypatch):
+    folder = tmp_path / "station_files"
+    shutil.copytree(app.context.files.folder, folder)
+    for name in ("InputSensors.txt", "partlabels.txt"):  # a machine without sensors
+        (folder / name).write_text("")
+    app.context.files = StationFiles(folder)
+
+    monkeypatch.setattr(model_settings, "ask_login", lambda *_: "demo")
+    app.show(model_settings.ModelSettingsScreen)
+    screen = app._screen
+    for key, text in (("part_number", "CBL-9"), ("model_name", "No sensors"), ("alc_code", "Z9")):
+        screen._entries[key].insert(0, text)
+    screen._plc_address.set(screen._plc_address.cget("values")[0])
+    screen._template.set("cable_label.prn")
+    screen._show_image_path(app.context.models.by_part_number("CBL-1001").image_path)
+    for key, text in zip(screen._spec_entries, ("L1", "Pull load", "kgf", "9", "26", "10", "25")):
+        field = screen._spec_entries[key]
+        field.set(text) if key == "device" else field.insert(0, text)
+    screen._put_spec()
+    screen._save()
+    assert "Part CBL-9 is saved" in dialogs[-1]
+
+    app.context.models.save_lot_settings("CBL-9", LotSettings("lot_label.prn", 3))
+    screen = begin_testing(app, "Z9")
+    assert screen._picture._labels == {}
+    screen._simulate(good=True)
+    wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+    screen._simulate_scan(screen._last_trace_code)
+    wait_until(app, lambda: screen.ready_count == 1)
+    assert "Scan OK 1" in screen._totals.text
+    app.show_home()
 
 
 def test_choosing_a_part_shows_and_locks_its_status(app):

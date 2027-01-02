@@ -68,6 +68,7 @@ class TestScreen(Screen):
         self._is_asking = False  # whether to leave
         self._views: dict[str, CameraView] = {}  # CAM1 and CAM2
         self._streams: dict[str, Any] = {}  # cam1, cam2 -> its live picture, until a session has the camera
+        self._checks: list[tuple[str, str]] = []  # CAM1 or CAM2, and what it checks on this part
         self._cameras_are_ahead = False  # they look at the next cable already
         self._popup: tk.Toplevel | None = None
 
@@ -365,7 +366,11 @@ class TestScreen(Screen):
         model = setup.model
         self._part_name.configure(text=f"{model.model_name} - {model.part_number}")
         self._picture.set_image(model.image_path)
-        self._picture.set_labels(model.sensors)
+        self._checks = [
+            (source.upper(), check) for source, checks in (cameras.checks if cameras else {}).items() for check in checks
+        ]
+        self._picture.set_labels(model.sensors if setup.sensor_addresses else [])
+        self._show_checks()
         self._fit_specs()
         self._show_specs(None)
 
@@ -499,7 +504,18 @@ class TestScreen(Screen):
             on, bad = status.coils[ok], bool(ng and status.coils[ng])
             self._lamps[name].set(theme.GOOD if on else theme.BAD if bad else theme.IDLE)
         self._lamps["CAMERA"].set(CAMERA_COLOURS[status.camera], f"CAMERA\n{status.camera}")
-        self._picture.set_labels(self._setup.model.sensors, status.sensors)
+        if status.sensors:
+            self._picture.set_labels(self._setup.model.sensors, status.sensors)
+
+    def _show_checks(self, results: list[CameraResult] | None = None) -> None:
+        """The camera checks on the picture of the part, in place of the sensors."""
+        if not self._checks:
+            return
+        found = {
+            (result.camera, reading.check): "NO CABLE" if result.no_cable else reading.verdict
+            for result in results or [] for reading in result.readings
+        }  # fmt: skip
+        self._picture.set_checks([(*check, found.get(check, "")) for check in self._checks])
 
     def _show_verdict(self, ok: bool, cameras: tuple[CameraResult, ...]) -> None:
         if ok:
@@ -511,6 +527,7 @@ class TestScreen(Screen):
             self._say(f"NG - {failed}" if failed else "NG", theme.BAD)
 
     def _show_camera_results(self, results: list[CameraResult]) -> None:
+        self._show_checks(results)
         for result in results:
             self._views[result.camera].show_result(result)
         if self._popup is not None:
@@ -559,6 +576,7 @@ class TestScreen(Screen):
                 self._engine.acknowledge()
             case events.CamerasChecking(is_next):
                 self._cameras_are_ahead = is_next
+                self._show_checks()
                 for view in self._views.values():
                     view.show_checking()
             case events.CamerasJudged(results):
@@ -598,6 +616,7 @@ class TestScreen(Screen):
             case events.ReadyForCable():
                 self._show_specs(None)
                 if not self._cameras_are_ahead:
+                    self._show_checks()
                     for view in self._views.values():
                         view.show_waiting()
                 self._cameras_are_ahead = False
