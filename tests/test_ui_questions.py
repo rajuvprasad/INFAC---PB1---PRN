@@ -16,7 +16,7 @@ from eol_tester.ui.port_settings import PLC, PortSettingsScreen
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.ui.widgets import confirm
 
-from .test_ui import app, dialogs, start_session, wait_until  # noqa: F401 - the fixtures
+from .test_ui import app, begin_testing, dialogs, start_session, wait_until  # noqa: F401 - the fixtures
 
 # ruff: noqa: F811
 
@@ -66,7 +66,7 @@ def test_a_failed_copy_of_old_records_is_shown_on_the_main_menu(app, monkeypatch
 
 
 def in_production(app):
-    screen = start_session(app)
+    screen = begin_testing(app)
     screen._simulate(good=False)
     wait_until(app, lambda: screen.ready_count == 1)
     return screen

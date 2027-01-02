@@ -114,7 +114,6 @@ class Session:
 
     def start_production(self):
         self.engine.start()
-        self.measure(99.0, 0.0, 0.0)
         self.wait(ev.Prompt)
         self.engine.acknowledge()
         self.wait(ev.ReadyForCable)
@@ -173,22 +172,46 @@ def session(db, station):
     session.engine.stop()
 
 
-def test_production_waits_for_a_rejected_ng_cable(session):
+def test_production_starts_with_the_starting_label_and_no_ng_cable(session):
     session.engine.start()
     assert session.rig.writes[:2] == [(PROGRAM, True), (MACHINE_ON, True)]
+    assert "starting label" in session.wait(ev.Prompt).text
+    assert session.paper.printed == [("EOL_LABEL_PRNTR", f"START|{PART}|050326")]
+    session._let_polls_pass()
+    assert ev.ReadyForCable not in map(type, session.events.queue), "the label is not pasted yet"
 
-    session.measure(15.0, 0.0, 0.0)  # a good cable does not prove anything
-    session.wait(ev.Message, text="NG validation NOT OK, please repeat the NG validation")
-    session.wait(ev.ReadyForCable)
-    assert not session.engine.production_started
-
-    session.measure(5.0, 0.0, 0.0)
-    session.wait(ev.Prompt)
     session.engine.acknowledge()
     session.wait(ev.ReadyForCable)
+    assert not session.engine.expects_ng_cable
+    assert not session.engine.production_started, "nothing to finish yet"
+    assert session.good_cable() == "OK"  # the very first cable counts
     assert session.engine.production_started
-    assert session.paper.printed == [("EOL_LABEL_PRNTR", f"START|{PART}|050326")]
-    assert session.rows() == [], "validation cables are not production data"
+    assert [row["TD_OVERALL_STATUS"] for row in session.rows()] == ["OK"]
+
+
+def test_a_bad_first_cable_is_an_ordinary_ng_cable(session):
+    session.start_production()
+    session.measure(5.0, 0.0, 0.0)
+    session.wait(ev.CableSaved, ok=False)
+    session.wait(ev.ReadyForCable)
+    assert session.engine.production_started
+    assert [row["TD_OVERALL_STATUS"] for row in session.rows()] == ["NG"]
+
+
+def test_testing_goes_on_without_a_starting_label(session):
+    session.paper.fail_on = "START"
+    session.engine.start()
+    assert session.wait(ev.Alert).title == "Starting label not printed"
+    session.wait(ev.ReadyForCable)
+    assert session.good_cable() == "OK"
+
+
+def test_a_session_can_be_stopped_before_the_starting_label_is_pasted(session):
+    session.engine.start()
+    session.wait(ev.Prompt)
+    session.engine.stop()
+    assert session.engine.close() == [] and session.rig.closed
+    assert not session.engine.production_started
 
 
 # ----- the start button on the screen -----

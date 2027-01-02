@@ -310,15 +310,15 @@ class TestEngine:
         self._pulses: dict[int, threading.Timer] = {}
         self._faults: dict[str, str] = {}
         self._threads: list[threading.Thread] = []
-        self.production_started = False
+        self.production_started = False  # a cable was tested, so there is work to finish
         self._ending = False
 
     # ----- called by the screen -----
 
     @property
     def expects_ng_cable(self) -> bool:
-        """Work on a part starts and ends with a cable that is known to be bad."""
-        return self._ending or not self.production_started
+        """Work on a part ends with a cable that is known to be bad."""
+        return self._ending
 
     def validate_ending(self) -> None:
         """Take the next cable as the known bad one that ends the work on this part."""
@@ -346,7 +346,6 @@ class TestEngine:
             raise
         self._signal_vision()
         self._emit(LotChanged(self._lots.progress))
-        self._emit(Message("Please validate the NG cable"))
         self._threads = [
             threading.Thread(target=self._guard, args=(work,), name=name, daemon=True)
             for work, name in (
@@ -722,6 +721,8 @@ class TestEngine:
             )
 
     def _run(self) -> None:
+        self._print_starting_label()
+        self._prepare_next()
         while not self._stop.wait(self._timings.load_poll):
             try:
                 self._rig.request_loads(self._load_devices)
@@ -738,7 +739,7 @@ class TestEngine:
         results = evaluate(self._setup.model.specs, readings)
         ok = all(result.ok for result in results)
         check = None
-        if self.cameras and self.production_started and not ending:
+        if self.cameras and not ending:
             check = self._wait_for_cameras()
             ok = ok and check.passed
         self._emit(Judged(results, ok, tuple(check.results) if check else ()))
@@ -753,14 +754,14 @@ class TestEngine:
             )
         elif ending:
             self._check_ending_cable(ok)
-        elif not self.production_started:
-            self._check_ng_cable(ok, when)
-        elif ok:
-            self._accept(readings, when, check)
         else:
-            self._reject(readings, when, check)
+            self.production_started = True
+            if ok:
+                self._accept(readings, when, check)
+            else:
+                self._reject(readings, when, check)
 
-        if not ok or ending or not self.production_started:
+        if not ok or ending:
             self._stop.wait(self._timings.ng_hold)
         if ending and not ok:
             self._stop.set()
@@ -779,19 +780,15 @@ class TestEngine:
             self._set_fault("plc", str(error))
         self._emit(ReadyForCable())
 
-    def _check_ng_cable(self, ok: bool, when: datetime) -> None:
-        """A session starts by proving that the station rejects a known-bad cable."""
-        if ok:
-            self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
-            return
-        self._emit(Message("NG validation successful, continue to testing"))
-        self.production_started = True
+    def _print_starting_label(self) -> None:
+        """The log book entry that begins the work on a part. Testing waits until it is pasted."""
         try:
-            self._print_logbook(self._setup.logbook_start, when)
+            self._print_logbook(self._setup.logbook_start)
         except PrintError as error:
             self._emit(Alert("Starting label not printed", str(error)))
             return
         self._acknowledged.clear()
+        self._emit(Message("Paste the starting label in the log book"))
         self._emit(
             Prompt(
                 "Part starting label",
@@ -801,6 +798,7 @@ class TestEngine:
         self._wait_for(self._acknowledged)
 
     def _check_ending_cable(self, ok: bool) -> None:
+        """Work on a part ends by proving that the station rejects a known-bad cable."""
         if ok:
             self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
         else:

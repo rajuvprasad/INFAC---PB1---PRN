@@ -109,8 +109,17 @@ def start_session(app):
     return screen
 
 
-def test_a_whole_session(app, dialogs, tmp_path):
+def begin_testing(app):
+    """Up to the first cable. From here on, ready_count is the number of cables that are finished."""
     screen = start_session(app)
+    wait_until(app, lambda: screen.ready_count == 1)
+    assert screen._message.cget("text") == "Ready for the next cable"
+    screen.ready_count = 0
+    return screen
+
+
+def test_a_whole_session(app, dialogs, tmp_path):
+    screen = begin_testing(app)
     cables = (  # good, what is scanned
         (False, None),
         (True, SCAN_OK),
@@ -132,7 +141,7 @@ def test_a_whole_session(app, dialogs, tmp_path):
     assert isinstance(app._screen, home.HomeScreen)
     rows = app.context.database.query("SELECT TD_OVERALL_STATUS, CAM1 FROM TBL_TEST_DATA ORDER BY ID")
     assert [(r["TD_OVERALL_STATUS"], r["CAM1"]) for r in rows] == [
-        ("OK", "PASS"), ("NG", "NG"), ("OK", "PASS"), ("OK", "PASS"), ("OK", "PASS"),
+        ("NG", "NG"), ("OK", "PASS"), ("NG", "NG"), ("OK", "PASS"), ("OK", "PASS"), ("OK", "PASS"),
     ]  # fmt: skip
     lots = app.context.lots.for_part("CBL-1001", date.today())
     assert [(lot.size, lot.is_printed) for lot in lots] == [(3, True), (1, True)]
@@ -145,17 +154,16 @@ def test_a_whole_session(app, dialogs, tmp_path):
 def test_starting_the_machine_on_the_screen(app, dialogs):
     app.show(TestScreen)
     assert app._screen._start.instate(["disabled"])  # no part yet
-    screen = start_session(app)
-    for number in (1, 2):  # the simulated machine gets the bad cable first, then a good one
+    screen = begin_testing(app)
+    for number in (1, 2):  # the simulated machine gets good cables, also as the first
         wait_until(app, lambda: screen._start.instate(["!disabled"]))
         screen._start.invoke()
         assert screen._start.instate(["disabled"])
-        if number == 2:
-            wait_until(app, lambda: not screen._scan.instate(["disabled"]))
-            assert screen._start.instate(["disabled"])
-            screen._simulate_scan(screen._last_trace_code)
+        wait_until(app, lambda: not screen._scan.instate(["disabled"]))
+        assert screen._start.instate(["disabled"])
+        screen._simulate_scan(screen._last_trace_code)
         wait_until(app, lambda n=number: screen.ready_count >= n)
-    assert "Scan OK 1" in screen._totals.text
+    assert "Scan OK 2" in screen._totals.text
     assert not int(screen._start.cget("takefocus"))  # the Enter of a scanner cannot start the machine
     app.show_home()
 
@@ -197,7 +205,7 @@ def test_typing_by_hand_waits_for_enter(app, scans):
 
 
 def test_moving_on_to_the_next_model(app, dialogs, tmp_path):
-    screen = start_session(app)
+    screen = begin_testing(app)
     screen._simulate(good=False)
     wait_until(app, lambda: screen.ready_count == 1)
     screen._simulate(good=True)
@@ -227,7 +235,7 @@ def test_moving_on_to_the_next_model(app, dialogs, tmp_path):
 
 
 def test_a_wrong_alc_code_can_be_changed_before_production(app, dialogs):
-    screen = start_session(app)
+    screen = begin_testing(app)
     screen._next.invoke()
     assert isinstance(app._screen, TestScreen) and app._screen is not screen
     assert not any("ending label" in text for text in dialogs)

@@ -13,10 +13,9 @@ If **Test** is grey, the machine ID or the archive folders are not set. See *Adm
 1. Click **Test**.
 2. Enter your **employee code** in the yellow box at the bottom right. This is your employee number, as registered in *Admin*.
 3. Scan the **ALC code** of the part into the blue box beside it. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
-4. The message says **Please validate the NG cable**. Put in a cable that is known to be bad, and start the machine: press its start button, or click the green **START** at the top right. This proves that the machine can find a bad cable.
-5. If the machine rejects it, a starting label is printed. Paste it in the log book and click **OK**. If the machine accepts it, repeat the validation.
-6. When the message says **Ready for the next cable**, put in the next cable and start the machine in the same way. On a machine with cameras, leave the cable in place while the message asks for it.
-7. The result appears by itself:
+4. A starting label is printed. Paste it in the log book and click **OK**.
+5. When the message says **Ready for the next cable**, put in the cable and start the machine: press its start button, or click the green **START** at the top right. On a machine with cameras, leave the cable in place while the message asks for it.
+6. The result appears by itself:
 - **PASS**: a label is printed. Scan it, as described in the next section.
 - **NG**: put the cable aside as NG. No label is printed. The result stays on the screen for two seconds.
 
@@ -70,11 +69,11 @@ If a lot label did not print, the lot is still saved. Print it again in **Lot la
 ## Changing to another part
 
 1. Click the yellow button **CLICK HERE TO MOVE TO NEXT MODEL** at the bottom, and confirm. The button is pale while a cable is being tested or scanned.
-2. Test a cable that is known to be bad, as at the start. Repeat this until the machine rejects it.
+2. The message says **Please validate the NG cable**. Test a cable that is known to be bad. This proves that the machine can find a bad cable. Repeat it until the machine rejects the cable.
 3. The label of the last lot and the ending label are printed. Paste the ending label in the log book.
 4. Enter your employee code and scan the ALC code of the next part.
 
-If you scanned the wrong ALC code and have not started production, the same button goes straight back to the employee code.
+If you scanned the wrong ALC code and have not tested a cable yet, the same button goes straight back to the employee code. Throw the starting label away then.
 
 ## Ending work
 

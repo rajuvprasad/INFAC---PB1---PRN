@@ -70,6 +70,7 @@ def begin(db, folder, **files):
     session = Session(db, folder, datetime(2026, 3, 5, 10, 0, 0))
     session.rig.coils[HOME] = True
     session.start_production()
+    time.sleep(0.12)  # the button is read first: one that is down from before is not a press
     session.seen.clear()
     return session
 
@@ -153,8 +154,7 @@ def test_bad_values_fail_a_cable_the_cameras_pass(session):
     assert (row["TD_OVERALL_STATUS"], row["CAM1"], row["CAM2"]) == ("NG", "PASS", "PASS")
 
 
-def test_the_known_bad_cables_are_not_shown_to_the_cameras(session, cameras):
-    assert cameras.taken == 0, "the starting validation"
+def test_the_known_bad_cable_is_not_shown_to_the_cameras(session, cameras):
     session.engine.validate_ending()
     session.measure(5.0, 0.0, 0.0)
     session.wait(ev.EndingValidated)

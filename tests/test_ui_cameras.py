@@ -72,9 +72,8 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
     assert shown(first) == ["ON", "STRIPES  ready"] and shown(second) == ["ON", "Nothing taught"]
     wait_until(app, lambda: first._photo is not None)
 
-    screen._simulate(False)  # the known-bad cable is not for the cameras
     wait_until(app, lambda: screen.ready_count >= 1)
-    screen._simulate(True)
+    screen._simulate(True)  # the cameras check the first cable too
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
     assert shown(first)[0] == "PASS"
     assert first._held is not None and screen._popup is None

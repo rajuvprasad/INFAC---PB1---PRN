@@ -16,7 +16,7 @@ python main.py demo
 
 This opens the full application with a simulated machine, sample parts and its own database
 (the configured name plus `_demo`). Log in as `demo` / `demo`. In **Test**, enter employee code
-`1234` and ALC code `A1`, then click **START** or use the *Simulate* buttons. The first cable of a session must be a bad
+`1234` and ALC code `A1`, then click **START** or use the *Simulate* buttons. The last cable of a part must be a bad
 one; that is how the machine is validated. Labels are written to `demo/simulated_prints` instead of
 a printer.
 
@@ -127,7 +127,7 @@ settings**; a station without cameras does not need any of this.
 4. Tick **Camera 1 checks the parts**, and the same for camera 2.
 
 A cable passes when its measured values are within the limits *and* no camera says NG or ERROR. ERROR
-means that the picture could not be judged. The known bad cable at the start and end of a session is
+means that the picture could not be judged. The known bad cable at the end of a part is
 not checked.
 
 **When the pictures are taken.** With `PushButtonPLCAddress.txt`, when the operator presses the start
@@ -166,17 +166,18 @@ correctly.
 ## How a session runs
 
 1. The operator enters an employee code and scans the ALC code. The part's program is selected in the PLC.
-2. A known bad cable is tested first. Production starts only after the machine rejects it. The log book
-   start label is printed.
+2. The log book start label is printed. Production starts when the operator has confirmed it, without
+   testing a known bad cable first.
 3. For each cable, the peak load and the lengths are compared with the part's limits. A value that is
    missing or unreadable fails the cable, and so does a [camera](#cameras) that finds something wrong.
 4. A good cable is stored, gets a trace code and a printed label, and waits for the label to be
    scanned. The scan is recorded as `OK`, `NG` (wrong label) or `***` (not scanned).
 5. When the lot size is reached, a lot label is printed. Leaving the screen, or midnight, closes a partial lot.
-6. The yellow button for the next model ends the work on a part: a known bad cable must be rejected once
-   more, then the partial lot is closed, the log book end label is printed, and the next employee code and
+6. The yellow button for the next model ends the work on a part: a known bad cable must be rejected,
+   then the partial lot is closed, the log book end label is printed, and the next employee code and
    ALC code can be entered.
-   Leaving the screen also closes the lot and prints the end label, without that last check.
+   Leaving the screen also closes the lot and prints the end label, without that last check. If no cable
+   was tested, both ways go straight back, without a check or an end label.
 
 The [user manual](eol_tester/assets/manual.md) explains this for operators. The application shows it under
 **User manual**.
