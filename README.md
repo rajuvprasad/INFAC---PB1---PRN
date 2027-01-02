@@ -175,6 +175,8 @@ correctly.
    testing a known bad cable first.
 3. For each cable, the peak load and the lengths are compared with the part's limits. A value that is
    missing or unreadable fails the cable, and so does a [camera](#cameras) that finds something wrong.
+   The terminal the application was started from then shows a log of the test: what the PLC did and when,
+   what each sensor sent, and why a value is *unreadable*.
 4. A good cable is stored, gets a trace code and a printed label, and waits for the label to be
    scanned. The scan is recorded as `OK`, `NG` (wrong label) or `***` (not scanned).
 5. When the lot size is reached, a lot label is printed. Leaving the screen, or midnight, closes a partial lot.

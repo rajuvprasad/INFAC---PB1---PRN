@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Any, Callable, Protocol
 
 from . import db, labels
+from .cable_log import CableLog, coil_name
 from .data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK, SavedCable, TestRecords
 from .domain import (
     LENGTH_DEVICES,
@@ -171,6 +172,7 @@ class SessionSetup:
     cable_template: bytes | None  # None for parts without a barcode label
     push_button: PushButton | None = None
     vision_result_coils: tuple[int, int] | None = None  # OK, NG; only for stations with cameras
+    ports: dict[str, str] = field(default_factory=dict)  # of the sensors, for the log
 
 
 class Cameras(Protocol):
@@ -301,6 +303,7 @@ class TestEngine:
         self._needs_lengths = not used.isdisjoint(LENGTH_DEVICES)
         self._readings = _Readings(self._load_devices)
         self._plc = _PlcCycle()
+        self.log = CableLog(f"part {setup.model.part_number}  machine {setup.machine_id}", setup.status, setup.ports)
 
         self._camera_lock = threading.Lock()
         self._camera_check: _CameraCheck | None = None  # of the cable in the machine
@@ -339,9 +342,10 @@ class TestEngine:
         """Connect to the machine and begin. Raises RigError or db.Error."""
         self._rig.open(
             RigCallbacks(
-                on_load=self._readings.add_load,
-                on_lengths=self._readings.set_lengths,
+                on_load=self._add_load,
+                on_lengths=self._set_lengths,
                 on_error=self._line_lost,
+                on_raw=self.log.received,
             )
         )
         try:
@@ -367,6 +371,14 @@ class TestEngine:
         ]
         for thread in self._threads:
             thread.start()
+
+    def _add_load(self, device: str, value: float) -> None:
+        self._readings.add_load(device, value)
+        self.log.load(device)
+
+    def _set_lengths(self, values: list[float]) -> None:
+        self.log.lengths(values)
+        self._readings.set_lengths(values)
 
     @property
     def has_start_button(self) -> bool:
@@ -416,6 +428,7 @@ class TestEngine:
 
     def close(self) -> list[str]:
         """Label the open lot and release the machine. Returns what went wrong, if anything."""
+        self.log.show_unfinished()
         problems = []
         try:
             self._lots.close_partial()
@@ -469,6 +482,7 @@ class TestEngine:
                 self._set_fault("plc", str(error))
                 continue
             self._set_fault("plc", "")
+            self.log.coils(coils)
             has_result = coils["result_ok"] or coils["result_ng"]
             if not has_result and not cycle.started:
                 # Until now the PLC may still have shown the previous cable.
@@ -491,6 +505,7 @@ class TestEngine:
         """Report a fault once when it appears and once when it is gone."""
         if self._faults.get(source, "") != text:
             self._faults[source] = text
+            self.log.note(text or f"{source}: in order again")
             self._emit(RigFault(text, source))
 
     def _line_lost(self, text: str) -> None:
@@ -499,6 +514,7 @@ class TestEngine:
 
     def _press_start(self) -> None:
         was_at_home = self._at_home
+        self.log.started(f"START clicked, {coil_name(self._setup.push_button.address)} switched on")
         self._start_is_held = True
         try:
             self._rig.write_coil(self._setup.push_button.address, True)
@@ -522,6 +538,7 @@ class TestEngine:
             self._release_start()
         if is_pressed and was_at_home and not self._has_started():
             self._emit(Message("The machine did not start - check it and press START again", is_bad=True))
+            self.log.show(f"none - the machine did not leave HOME within {self._timings.start_taken:g} s of START")
 
     def _release_start(self) -> str:
         """Returns what went wrong, if anything."""
@@ -587,6 +604,7 @@ class TestEngine:
                 continue
             self._set_fault("button", "")
             if is_on and not was_on:
+                self.log.started(f"start signal {'M' if button.is_coil else 'P'}{button.address:04X} is on")
                 self._button_pressed()
             was_on = is_on
 
@@ -760,6 +778,8 @@ class TestEngine:
         if self._readings.has_lengths and now - lengths_at >= self._timings.lengths_kept:
             self._readings.reset()  # or they would count for the next cable
             self._emit(Message("Lengths, but no 2nd pull from the PLC - test the cable again", is_bad=True))
+            self.log.show("none - lengths came, but the PLC did not show the 2nd pull")
+            self.log.begin()
         return False
 
     def _finish_cable(self) -> None:
@@ -782,6 +802,7 @@ class TestEngine:
             check = self._wait_for_cameras()
             ok = ok and check.passed
         self._emit(Judged(results, ok, tuple(check.results) if check else ()))
+        self.log.show("PASS" if ok else "NG", results, check.results if check else [])
 
         if check and check.no_cable and check.at_start:
             self._emit(
@@ -811,6 +832,7 @@ class TestEngine:
     def _prepare_next(self) -> None:
         self._readings.reset()
         self._forget_cameras()
+        self.log.begin()
         self._plc = _PlcCycle()
         if self._stop.is_set():
             return

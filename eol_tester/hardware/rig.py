@@ -17,6 +17,7 @@ class RigCallbacks:
     on_load: Callable[[str, float], None]  # device ("L1".."L4"), value
     on_lengths: Callable[[list[float]], None]  # P1, P2 and possibly P3, P4
     on_error: Callable[[str], None]
+    on_raw: Callable[[str, bytes], None] = lambda device, data: None  # "LVDT" or "L1".., as it was sent
 
 
 class Rig(Protocol):

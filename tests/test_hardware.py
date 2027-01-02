@@ -11,6 +11,7 @@ from eol_tester.config import Config, PortConfig
 from eol_tester.hardware.frames import parse_lengths, parse_load
 from eol_tester.hardware.plc import Plc
 from eol_tester.hardware.rig import RigCallbacks, RigError
+from eol_tester.hardware.serial_line import SerialLine
 from eol_tester.hardware.serial_rig import SerialRig
 
 
@@ -132,6 +133,34 @@ def test_a_silent_plc_is_an_error_not_a_hang(fake_plc):
     plc.close()
 
 
+def test_what_a_sensor_sends_is_passed_on_as_it_came(monkeypatch):
+    """Also without the end of a line, so that the log can show what is wrong with it."""
+    chunks = [b"ID01,2,+00", b"12,-0034\r\nID0", b"1,2,+0001"]
+
+    class Port:
+        in_waiting = 0
+
+        def __init__(self, *_, **__):
+            pass
+
+        def read(self, _):
+            time.sleep(0.002)
+            return chunks.pop(0) if chunks else b""
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr("eol_tester.hardware.serial_line.serial.Serial", Port)
+    lines, raw = [], []
+    line = SerialLine("LVDT", PortConfig("COM5"), lines.append, pytest.fail, raw.append)
+    deadline = time.monotonic() + 2
+    while len(raw) < 3 and time.monotonic() < deadline:
+        time.sleep(0.002)
+    line.close()
+    assert lines == ["ID01,2,+0012,-0034"]
+    assert b"".join(raw) == b"ID01,2,+0012,-0034\r\nID01,2,+0001"
+
+
 @pty_only
 def test_the_rig_end_to_end(fake_plc, tmp_path):
     cell = Device(lambda data: b"ID01,+0015.5\r\n" if data == b"ID01P" else None)
@@ -142,9 +171,14 @@ def test_the_rig_end_to_end(fake_plc, tmp_path):
         lvdt=PortConfig(lvdt.path),
         loadcells=[PortConfig(cell.path), PortConfig(), PortConfig(), PortConfig()],
     )
-    loads, lengths, errors = [], [], []
+    loads, lengths, errors, raw = [], [], [], {"L1": b"", "LVDT": b""}
     rig = SerialRig(config)
-    rig.open(RigCallbacks(lambda d, v: loads.append((d, v)), lengths.append, errors.append))
+    rig.open(
+        RigCallbacks(
+            lambda d, v: loads.append((d, v)), lengths.append, errors.append,
+            lambda device, data: raw.update({device: raw[device] + data}),
+        )
+    )  # fmt: skip
     rig.request_loads(["L1"])
     lvdt.send(b"ID01,2,+00")  # a frame arriving in two pieces
     time.sleep(0.05)
@@ -157,6 +191,7 @@ def test_the_rig_end_to_end(fake_plc, tmp_path):
         time.sleep(0.01)
     assert loads == [("L1", 15.5)]
     assert lengths == [[0.12, -0.34]]
+    assert raw == {"L1": b"ID01,+0015.5\r\n", "LVDT": b"ID01,2,+0012,-0034\r\n"}
     with pytest.raises(RigError, match="L2: no port is set"):
         rig.request_loads(["L2"])
     rig.close()

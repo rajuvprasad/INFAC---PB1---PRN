@@ -10,6 +10,7 @@ from .data.lots import Lots
 from .data.models import Models
 from .data.tests import TestRecords
 from .db import Database
+from .domain import LOAD_DEVICES
 from .engine import Cameras, SessionSetup, TestEngine, Timings
 from .hardware.rig import Rig
 from .lots import LotTracker
@@ -79,6 +80,11 @@ def build_engine(
             cable_template=files.template(model.label_template) if has_label else None,
             push_button=files.push_button(),
             vision_result_coils=files.vision_result_coils() if cameras else None,
+            ports={
+                device: f"{port.port}, {port.baud} baud"
+                for device, port in [("LVDT", config.lvdt), *zip(LOAD_DEVICES, config.loadcells)]
+                if port.is_set
+            },
         )
         lot_template = files.template(lot_settings.template)
     except StationFileError as error:

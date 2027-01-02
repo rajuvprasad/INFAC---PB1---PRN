@@ -82,6 +82,7 @@ class Session:
         self.paper = Paper()
         self.events = queue.Queue()
         self.seen = []
+        self.terminal = []
         self.engine, self.setup = build_engine(
             config=Config(path=folder / "config.ini", machine_id="PB1"),
             database=db,
@@ -94,6 +95,7 @@ class Session:
             clock=lambda: self.now,
             timings=FAST,
         )
+        self.engine.log.write = self.terminal.append
 
     def wait(self, kind, **expected):
         while True:
@@ -282,6 +284,9 @@ def test_the_operator_is_told_that_the_machine_did_not_start(startable):
     until(lambda: startable.engine._at_home)
     startable.engine.press_start()
     assert "did not start" in startable.wait(ev.Message, is_bad=True).text
+    until(lambda: startable.terminal)
+    assert "START clicked, M000C switched on" in startable.terminal[0]
+    assert "did not leave HOME" in startable.terminal[0]
     until(lambda: startable.engine.can_start)
 
 
@@ -422,6 +427,62 @@ def test_the_last_second_pull_does_not_count_for_the_next_cable(session):
     session.good_cable()  # and the PLC still shows it
     session.rig.callbacks.on_lengths([0.1, -0.1])
     assert judged_within(session, 0.3) == []
+
+
+# ----- the log in the terminal -----
+
+
+def test_every_verdict_is_explained_in_the_terminal(session):
+    session.start_production()
+    session.rig.callbacks.on_raw("LVDT", b"ID01,2,+0010,-0010\r\n")
+    session.good_cable()
+    session.measure(5.0, 0.0, 0.0)
+    session.wait(ev.ReadyForCable)
+    good, bad = session.terminal
+    assert "part CBL-1  machine PB1" in good and "VERDICT: PASS" in good
+    assert "PLC: 2nd PULL OK on" in good and "2nd PULL OK  M0005  ON" in good
+    assert "length sensor: P1 0.10, P2 -0.10" in good
+    assert r"1 values, last: b'ID01,2,+0010,-0010\r\n'" in good
+    assert "VERDICT: NG" in bad and "ID01" not in bad, "only what belongs to this cable"
+    assert [line.split()[-1] for line in bad.splitlines() if "limits" in line] == ["NG", "OK", "OK"]
+
+
+@pytest.mark.parametrize(
+    "sent, reason",
+    [
+        (b"", "LVDT sent nothing: check its cable, power and COM port"),
+        (b"\xff\x00garbage", "LVDT did not send a line such as ID01,2,+0012,-0034: check its baud rate and format"),
+    ],
+)
+def test_an_unreadable_length_says_why(session, sent, reason):
+    session.start_production()
+    if sent:
+        session.rig.callbacks.on_raw("LVDT", sent)
+    session.measure(15.0)
+    session.wait(ev.ReadyForCable)
+    log = session.terminal[0]
+    assert log.count(f"unreadable  limits -0.5 to 0.5 mm  NG - {reason}") == 2
+    assert ("NOT UNDERSTOOD: 9 bytes" if sent else "NOTHING RECEIVED") in log
+    assert sent == b"" or r"b'\xff\x00garbage'" in log
+
+
+def test_a_test_without_a_verdict_is_shown_at_the_end(session):
+    session.start_production()
+    until(lambda: session.engine._plc.is_clear)
+    session.rig.coils[PULL1_OK] = True
+    session._let_polls_pass()
+    session.engine.stop()
+    session.engine.close()
+    assert len(session.terminal) == 1
+    assert "1st PULL OK on" in session.terminal[0] and "the test was not finished" in session.terminal[0]
+
+
+def test_nothing_is_shown_without_a_test(session):
+    session.start_production()
+    session._let_polls_pass()
+    session.engine.stop()
+    session.engine.close()
+    assert session.terminal == []
 
 
 def test_limits_are_inclusive(session):

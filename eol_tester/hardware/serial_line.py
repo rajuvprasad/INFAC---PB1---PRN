@@ -18,10 +18,12 @@ class SerialLine:
         config: PortConfig,
         on_line: Callable[[str], None],
         on_error: Callable[[str], None],
+        on_raw: Callable[[bytes], None] = lambda data: None,
     ):
         self.name = name
         self._on_line = on_line
         self._on_error = on_error
+        self._on_raw = on_raw
         self._closing = threading.Event()
         try:
             self._port = serial.Serial(config.port, config.baud, timeout=0.1, write_timeout=1)
@@ -40,12 +42,14 @@ class SerialLine:
         buffer = b""
         while not self._closing.is_set():
             try:
-                buffer += self._port.read(self._port.in_waiting or 1)
+                data = self._port.read(self._port.in_waiting or 1)
             except (serial.SerialException, OSError, TypeError) as error:
                 if not self._closing.is_set():
                     self._on_error(f"{self.name}: connection lost ({error})")
                 return
-            *lines, buffer = buffer.split(b"\n")
+            if data:
+                self._on_raw(data)
+            *lines, buffer = (buffer + data).split(b"\n")
             for line in lines:
                 self._on_line(line.decode("ascii", errors="replace").strip("\r"))
 

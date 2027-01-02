@@ -38,11 +38,13 @@ class SerialRig:
 
         try:
             self._plc = Plc(config.plc, config.plc_station_id)
-            self._lvdt = SerialLine("LVDT", config.lvdt, on_lengths, callbacks.on_error)
+            self._lvdt = SerialLine(
+                "LVDT", config.lvdt, on_lengths, callbacks.on_error, partial(callbacks.on_raw, "LVDT")
+            )
             for device, port in zip(LOAD_DEVICES, config.loadcells):
                 if port.is_set:
                     self._cells[device] = SerialLine(
-                        device, port, partial(on_load, device), callbacks.on_error
+                        device, port, partial(on_load, device), callbacks.on_error, partial(callbacks.on_raw, device)
                     )
         except RigError:
             self.close()

@@ -54,7 +54,7 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box shows the result of camera 1 and 2 together: blue *ON* until the cable is checked, orange for ERROR or NO CABLE. Only for a part that they do not check, it is about the camera that is connected to the PLC: grey when that camera is off, and orange when it reports OK and NG at the same time.
 - **LOAD - GRAPH** and **LENGTH - GRAPH**: the values of the cables tested today. A line that keeps moving towards a limit is a reason to call the Line Supervisor before cables fail. Point at a graph to see the values of one cable.
 - **UPH - GRAPH**: the good cables of this part in each hour of today. *NOW* is the hour that is not over yet, *DAY* is the whole day.
-- **Table at the top right**: the limits of the part, and the values and results of the last cable. Green lines passed, red lines failed. *Unreadable* means that a sensor sent no usable value; the cable is then NG.
+- **Table at the top right**: the limits of the part, and the values and results of the last cable. Green lines passed, red lines failed. *Unreadable* means that a sensor sent no usable value; the cable is then NG. The reason is in the terminal window the application was started from, which shows a log after every test.
 - **CAMERA 1** and **CAMERA 2**: see *Camera checks*.
 - **Current lot**: how many good cables are in the lot, and its first and last code.
 - **Boxes under the lot**: how many good cables there are today, and how many of their labels were scanned as OK, as NG, or not at all.
