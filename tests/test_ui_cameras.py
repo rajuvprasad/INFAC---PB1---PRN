@@ -10,7 +10,10 @@ from datetime import date
 
 import pytest
 
-from eol_tester.domain import CameraResult
+from eol_tester.domain import CameraResult, CheckReading
+from eol_tester.engine import MachineStatus
+from eol_tester.hardware.rig import RigError
+from eol_tester.station_files import StatusAddresses
 from eol_tester.ui.test_console import TestScreen
 from eol_tester.vision import camera
 from eol_tester.vision import config as vision_config
@@ -58,6 +61,10 @@ def on_picture(screen):
     return [text for _, text, _ in screen._picture._labels.values()]
 
 
+def lamp(screen):
+    return screen._lamps["CAMERA"].cget("text").removeprefix("CAMERA\n")
+
+
 def rows(app):  # noqa: F811
     return app.context.database.query("SELECT ID, TD_OVERALL_STATUS, CAM1, CAM2 FROM TBL_TEST_DATA ORDER BY ID")
 
@@ -79,22 +86,30 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
 
     wait_until(app, lambda: screen.ready_count >= 1)
     assert on_picture(screen) == ["CAM1 STRIPES"], "instead of the sensor labels of the part"
+    assert lamp(screen) == "ON"
     screen._simulate(True)  # the cameras check the first cable too
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
     assert shown(first)[0] == "PASS" and on_picture(screen) == ["CAM1 STRIPES PASS"]
+    assert lamp(screen) == "PASS"
     assert first._held is not None and screen._popup is None
     screen._simulate_scan(screen._last_trace_code)
     wait_until(app, lambda: screen.ready_count >= 2)
     assert first._held is None, "live again for the next cable"
-    assert on_picture(screen) == ["CAM1 STRIPES"]
+    assert on_picture(screen) == ["CAM1 STRIPES"] and lamp(screen) == "ON"
 
     cameras.pictures[0] = striped_cable((370, 400), seed=51)
     said, say = {}, screen._say  # what is shown beside each message: a busy computer may miss those two seconds
-    screen._say = lambda text, *colour: (said.update({text: (shown(first), on_picture(screen))}), say(text, *colour))
+
+    def listen(text, *colour):
+        said[text] = shown(first), on_picture(screen), lamp(screen)
+        say(text, *colour)
+
+    screen._say = listen
     screen._simulate(True)
     wait_until(app, lambda: screen._popup is not None)
     wait_until(app, lambda: "NG - CAM1" in said)
-    assert said["NG - CAM1"] == (["NG", "STRIPES NG  yellow x2"], ["CAM1 STRIPES NG"])
+    # The PLC's own camera says PASS here: it does not count.
+    assert said["NG - CAM1"] == (["NG", "STRIPES NG  yellow x2"], ["CAM1 STRIPES NG"], "NG")
     wait_until(app, lambda: screen.ready_count >= 3)
     assert shown(first) == ["ON", "STRIPES NG  yellow x2"], "in grey: it is about the last cable"
 
@@ -110,6 +125,40 @@ def test_a_session_with_cameras(app, cameras):  # noqa: F811
         "there is also a picture of the camera that checks nothing here"
     )
     wait_until(app, lambda: app.context.records.pictures(rows(app)[1]["ID"]))
+
+
+def test_the_camera_lamp_shows_the_worst_of_all_checks(app, cameras):  # noqa: F811
+    teach_stripes("cam1", "CBL-1001")
+    switch_on("vision_enabled")
+    screen = start_session(app)
+    off = MachineStatus(dict.fromkeys(StatusAddresses.__dataclass_fields__, False), "OFF", {})
+    screen._handle(off)
+    assert lamp(screen) == "ON", "the PLC's camera is off, but ours check the part"
+
+    def result(name, verdict, **more):
+        return CameraResult(name, verdict, (CheckReading("STRIPES", verdict, ""),), **more)
+
+    for first, second, expected in (
+        (result("CAM1", "PASS"), result("CAM2", "PASS"), "PASS"),
+        (result("CAM1", "PASS"), result("CAM2", "NG"), "NG"),
+        (result("CAM1", "ERROR"), result("CAM2", "PASS"), "ERROR"),
+        (result("CAM1", "ERROR", no_cable=True), result("CAM2", "NG"), "NO CABLE"),
+        (result("CAM1", "PASS"), CameraResult("CAM2"), "PASS"),  # nothing taught there
+    ):
+        screen._show_checks([first, second])
+        screen._handle(off)
+        assert lamp(screen) == expected
+
+
+def test_the_camera_lamp_is_empty_when_the_session_did_not_start(app, cameras, monkeypatch):  # noqa: F811
+    def fail(*_):
+        raise RigError("PLC: cannot open COM1")
+
+    monkeypatch.setattr("eol_tester.hardware.simulator.SimulatedRig.open", fail)
+    teach_stripes("cam1", "CBL-1001")
+    switch_on("vision_enabled")
+    screen = start_session(app)
+    assert "cannot open COM1" in screen._alerts.texts[0] and lamp(screen) == "–"
 
 
 def test_a_picture_can_be_opened_large(app, cameras):  # noqa: F811

@@ -46,6 +46,7 @@ CAMERA_COLOURS = {
     "PASS": theme.GOOD,
     "NG": theme.BAD,
     "ERROR": theme.WARNING,
+    "NO CABLE": theme.WARNING,
     "ON": theme.IDLE,
     "OFF": theme.OFF,
 }
@@ -334,6 +335,7 @@ class TestScreen(Screen):
             engine.start()
         except Exception as error:
             self._show_idle_cameras()
+            self._lamps["CAMERA"].set(theme.IDLE, "CAMERA\n–")
             self._alc.open()
             self._say("Scan the ALC code")
             if not isinstance(error, (SessionError, RigError, StationFileError)):
@@ -503,12 +505,16 @@ class TestScreen(Screen):
         for name, (ok, ng) in LAMPS.items():
             on, bad = status.coils[ok], bool(ng and status.coils[ng])
             self._lamps[name].set(theme.GOOD if on else theme.BAD if bad else theme.IDLE)
-        self._lamps["CAMERA"].set(CAMERA_COLOURS[status.camera], f"CAMERA\n{status.camera}")
+        if not self._checks:  # the camera of the PLC counts only where ours check nothing
+            self._show_camera_lamp(status.camera)
         if status.sensors:
             self._picture.set_labels(self._setup.model.sensors, status.sensors)
 
+    def _show_camera_lamp(self, state: str) -> None:
+        self._lamps["CAMERA"].set(CAMERA_COLOURS[state], f"CAMERA\n{state}")
+
     def _show_checks(self, results: list[CameraResult] | None = None) -> None:
-        """The camera checks on the picture of the part, in place of the sensors."""
+        """The camera checks on the picture of the part, in place of the sensors, and in the lamp."""
         if not self._checks:
             return
         found = {
@@ -516,6 +522,8 @@ class TestScreen(Screen):
             for result in results or [] for reading in result.readings
         }  # fmt: skip
         self._picture.set_checks([(*check, found.get(check, "")) for check in self._checks])
+        states = ("NO CABLE", "NG", "ERROR", "PASS")  # the worst of all checks
+        self._show_camera_lamp(next((state for state in states if state in found.values()), "ON"))
 
     def _show_verdict(self, ok: bool, cameras: tuple[CameraResult, ...]) -> None:
         if ok:
