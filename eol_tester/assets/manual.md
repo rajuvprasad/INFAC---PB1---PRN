@@ -15,7 +15,7 @@ If **Test** is grey, the machine ID or the archive folders are not set. See *Adm
 3. Scan the **ALC code** of the part into the blue box beside it. The application connects to the machine and selects the part's program. Check that the part name and picture are right.
 4. A starting label is printed. Paste it in the log book and click **OK**.
 5. When the message says **Ready for the next cable**, put in the cable and start the machine: press its start button, or click the green **START** at the top right. On a machine with cameras, leave the cable in place while the message asks for it.
-6. The result appears by itself:
+6. The result appears by itself after the **2nd pull**:
 - **PASS**: a label is printed. Scan it, as described in the next section.
 - **NG**: put the cable aside as NG. No label is printed. The result stays on the screen for two seconds.
 
@@ -95,6 +95,8 @@ If the ending label does not print, check the printer and click **Retry**.
 - **Cable not saved**: the database could not be reached. The cable has no label and is not counted. Test it again.
 - **Camera is switched on but no device is chosen**: choose the camera in *Vision settings*, or switch it off there.
 - **Camera not responding**: check the USB cable of the camera. It is tried again with every cable.
+- **No length values**: the machine finished the 2nd pull, but the length sensor sent nothing. The cable does not pass. Check the cable and the port of the sensor, then test it again.
+- **Lengths, but no 2nd pull from the PLC**: the sensor sent values, but the machine did not finish the test. Test the cable again. If it keeps happening, ask the person who looks after the machine to check the 2nd pull addresses in *ProcessStatus.txt*.
 - **Camera picture not stored**: the result is saved, only the picture is missing. Ask the person who looks after the computer.
 - **The old records were not copied**, on the main menu: check that both archive folders in *Admin* can be reached. Nothing is lost, and the copy is tried again at the next start.
 - **Is missing or empty**: a file in the folder *station_files* must be filled in. Ask the person who looks after the computer.

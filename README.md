@@ -85,7 +85,7 @@ templates. Lists are separated by commas. PLC addresses are hexadecimal after th
 | --- | --- |
 | `EmployeeCodes.txt` | Codes that may operate the machine, besides the employees registered in **Admin** |
 | `InputSensors.txt` | Optional: PLC inputs of the fixture sensors, in the order of the 16 sensor labels. Leave it empty on a machine without them. Where a [camera](#cameras) checks the part, its checks take their place |
-| `ProcessStatus.txt` | 11 coils: auto, home, 1st pull OK, 1st pull NG, 2nd pull OK, 2nd pull NG, result OK, result NG, camera OK, camera NG, camera on |
+| `ProcessStatus.txt` | 11 coils: auto, home, 1st pull OK, 1st pull NG, 2nd pull OK, 2nd pull NG, result OK, result NG, camera OK, camera NG, camera on. A cable is judged when the 2nd pull is OK or NG, with the lengths the sensor then sends |
 | `ProgramSelectionInPLC.txt` | Coils that select a part's program; each part uses one |
 | `MachineOnPLCCoilAddress.txt` | Coil that is on during a test session |
 | `AlertOnPLCCoilAddress.txt` | Coil switched on when the wrong label was scanned |

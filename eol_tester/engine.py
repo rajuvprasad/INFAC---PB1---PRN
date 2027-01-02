@@ -147,6 +147,9 @@ class Timings:
     button_retry: float = 1.0  # after the push button could not be read
     press_again: float = 3.0  # a second press sooner than this is the same start
     camera_limit: float = 30.0  # a camera check that takes longer has failed
+    pull_notice: float = 1.0  # the 2nd pull can be over this long before the PLC is read again
+    lengths_wait: float = 2.0  # for the lengths, once the PLC shows the 2nd pull
+    lengths_kept: float = 10.0  # without a 2nd pull they are not of a finished test
 
 
 @dataclass(frozen=True)
@@ -201,6 +204,7 @@ class _Readings:
         with self._lock:
             self._peaks = dict.fromkeys(self._devices, 0.0)
             self._lengths: dict[str, float] = {}
+            self.lengths_at = -math.inf
 
     def add_load(self, device: str, value: float) -> None:
         with self._lock:
@@ -210,10 +214,10 @@ class _Readings:
     def set_lengths(self, values: list[float]) -> None:
         with self._lock:
             self._lengths = dict(zip(LENGTH_DEVICES, values))
+            self.lengths_at = time.monotonic()
 
     @property
-    def is_complete(self) -> bool:
-        """The length sensor reports last, so its values mean the cable is done."""
+    def has_lengths(self) -> bool:
         with self._lock:
             return bool(self._lengths)
 
@@ -227,8 +231,14 @@ class _PlcCycle:
     """What the PLC said about one cable."""
 
     started: bool = False  # the previous cable's result is gone
+    is_clear: bool = False  # and so is its 2nd pull
     camera: str = ""
+    pulled_at: float = math.inf  # when the 2nd pull was seen to be over
     finished: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def is_pulled(self) -> bool:
+        return self.pulled_at < math.inf
 
 
 class _CameraCheck:
@@ -288,6 +298,7 @@ class TestEngine:
 
         used = {spec.device for spec in setup.model.specs}
         self._load_devices = [d for d in LOAD_DEVICES if d == "L1" or d in used]
+        self._needs_lengths = not used.isdisjoint(LENGTH_DEVICES)
         self._readings = _Readings(self._load_devices)
         self._plc = _PlcCycle()
 
@@ -371,8 +382,8 @@ class TestEngine:
             and not self._stop.is_set()
             and not (self._start_press and self._start_press.is_alive())
             and not self._is_moving
-            and not self._plc.finished.is_set()
-            and not self._readings.is_complete
+            and not self._plc.is_pulled
+            and not self._readings.has_lengths
         )
 
     def press_start(self) -> None:
@@ -470,6 +481,11 @@ class TestEngine:
             self._emit(MachineStatus(coils, camera, inputs))
             if cycle.started and has_result:
                 cycle.finished.set()
+            is_pulled = coils["pull2_ok"] or coils["pull2_ng"] or has_result
+            if not is_pulled:
+                cycle.is_clear = True
+            elif (cycle.is_clear or cycle.finished.is_set()) and not cycle.is_pulled:
+                cycle.pulled_at = time.monotonic()
 
     def _set_fault(self, source: str, text: str) -> None:
         """Report a fault once when it appears and once when it is gone."""
@@ -519,7 +535,7 @@ class TestEngine:
     def _has_started(self) -> bool:
         deadline = time.monotonic() + self._timings.start_taken
         while time.monotonic() < deadline and not self._stop.wait(0.02):
-            if self._is_moving or self._plc.finished.is_set() or self._readings.is_complete:
+            if self._is_moving or self._plc.is_pulled or self._readings.has_lengths:
                 return True
         return self._stop.is_set()
 
@@ -729,8 +745,22 @@ class TestEngine:
                 self._set_fault("loads", "")
             except RigError as error:
                 self._set_fault("loads", str(error))
-            if self._readings.is_complete:
+            if self._is_measured():
                 self._finish_cable()
+
+    def _is_measured(self) -> bool:
+        """After the 2nd pull, with the lengths that the sensor reports at its end."""
+        now, pulled_at, lengths_at = time.monotonic(), self._plc.pulled_at, self._readings.lengths_at
+        if pulled_at < math.inf:
+            return (
+                not self._needs_lengths
+                or lengths_at >= pulled_at - self._timings.pull_notice
+                or now - pulled_at >= self._timings.lengths_wait
+            )
+        if self._readings.has_lengths and now - lengths_at >= self._timings.lengths_kept:
+            self._readings.reset()  # or they would count for the next cable
+            self._emit(Message("Lengths, but no 2nd pull from the PLC - test the cable again", is_bad=True))
+        return False
 
     def _finish_cable(self) -> None:
         ending = self._ending  # decided now, even if the operator asks for it during this cable
@@ -738,6 +768,15 @@ class TestEngine:
         readings = self._readings.snapshot()
         results = evaluate(self._setup.model.specs, readings)
         ok = all(result.ok for result in results)
+        has_lengths = not self._needs_lengths or not readings.keys().isdisjoint(LENGTH_DEVICES)
+        if not has_lengths:
+            self._emit(
+                Alert(
+                    "No length values",
+                    "The machine finished the 2nd pull, but the length sensor sent nothing, so this cable"
+                    " does not pass. Check the cable and the port of the sensor (LVDT).",
+                )
+            )
         check = None
         if self.cameras and not ending:
             check = self._wait_for_cameras()
@@ -753,7 +792,8 @@ class TestEngine:
                 )
             )
         elif ending:
-            self._check_ending_cable(ok)
+            is_rejected = not ok and has_lengths  # a silent sensor proves nothing
+            self._check_ending_cable(is_rejected)
         else:
             self.production_started = True
             if ok:
@@ -763,7 +803,7 @@ class TestEngine:
 
         if not ok or ending:
             self._stop.wait(self._timings.ng_hold)
-        if ending and not ok:
+        if ending and is_rejected:
             self._stop.set()
             self._emit(EndingValidated())
         self._prepare_next()
@@ -797,12 +837,12 @@ class TestEngine:
         )
         self._wait_for(self._acknowledged)
 
-    def _check_ending_cable(self, ok: bool) -> None:
+    def _check_ending_cable(self, is_rejected: bool) -> None:
         """Work on a part ends by proving that the station rejects a known-bad cable."""
-        if ok:
-            self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
-        else:
+        if is_rejected:
             self._emit(Message("NG validation successful"))
+        else:
+            self._emit(Message("NG validation NOT OK, please repeat the NG validation", is_bad=True))
 
     def _reject(self, readings: dict[str, float], when: datetime, check: _CameraCheck | None) -> None:
         try:
@@ -843,7 +883,7 @@ class TestEngine:
     def _record(
         self, readings: dict[str, float], when: datetime, check: _CameraCheck | None
     ) -> dict[str, Any]:
-        # The lengths can arrive just before the PLC is read again: give its verdict a moment.
+        # The PLC's verdict can come just after the 2nd pull: give it a moment.
         self._wait_for(self._plc.finished, 2 * self._timings.plc_poll)
         return {
             "machine_id": self._setup.machine_id,

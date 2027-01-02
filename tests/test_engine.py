@@ -1,5 +1,6 @@
 import queue
 import time
+from dataclasses import replace
 from datetime import date, datetime
 
 import pytest
@@ -18,10 +19,11 @@ from eol_tester.station_files import StationFiles
 
 FAST = ev.Timings(
     load_poll=0.002, plc_poll=0.004, ng_hold=0.01, scan_start=0.3, scan_finish=0.3, alert_pulse=0.05,
-    start_press=0.02, start_taken=0.1, button_retry=0.02,
+    start_press=0.02, start_taken=0.1, button_retry=0.02, lengths_wait=0.5,
 )  # fmt: skip
 STATUS = "M0001,M0002,M0003,M0004,M0005,M0006,M0007,M0008,M0009,M000A,M000B"
 PROGRAM, MACHINE_ON, MISMATCH, NO_SCAN = 0x100, 0x200, 0x300, 0x301
+PULL1_OK, PULL2_OK, PULL2_NG = 0x03, 0x05, 0x06
 PART = "CBL-1"
 
 
@@ -101,12 +103,16 @@ class Session:
                 return event
 
     def measure(self, load, *lengths):
-        """Pull to a load, let go, then report the lengths."""
+        """Pull to a load, let go, then report the 2nd pull and the lengths."""
+        self.rig.coils[PULL2_OK] = False
+        until(lambda: self.engine._plc.is_clear)
         self.rig.load = load
         self._let_polls_pass()
         self.rig.load = 0.0
         self._let_polls_pass()
-        self.rig.callbacks.on_lengths(list(lengths))
+        self.rig.coils[PULL2_OK] = True
+        if lengths:
+            self.rig.callbacks.on_lengths(list(lengths))
 
     @staticmethod
     def _let_polls_pass():
@@ -354,6 +360,70 @@ def test_out_of_limits_unreadable_or_missing_values_are_ng(session, load, length
     assert session.paper.texts("CABLE") == []
 
 
+def judged_within(session, seconds):
+    time.sleep(seconds)
+    events = list(session.events.queue)
+    return [event.ok for event in events if isinstance(event, ev.Judged)]
+
+
+@pytest.mark.parametrize("coil", [PULL2_OK, PULL2_NG, 0x07, 0x08])  # or the PLC's result, if that is seen first
+def test_the_verdict_comes_after_the_second_pull(session, coil):
+    session.start_production()
+    until(lambda: session.engine._plc.is_clear)
+    session.rig.load = 15.0
+    session._let_polls_pass()
+    session.rig.coils[PULL1_OK] = True
+    session.rig.callbacks.on_lengths([0.1, -0.1])
+    assert judged_within(session, 0.3) == [], "the first pull is not the end of the test"
+    session.rig.coils[coil] = True
+    assert session.wait(ev.Judged).ok is True
+
+
+def test_the_lengths_of_the_second_pull_count(session):
+    """Not those that the sensor sent some time before it."""
+    session.start_production()
+    session.engine._timings = replace(FAST, pull_notice=0.02, lengths_wait=1.0)
+    until(lambda: session.engine._plc.is_clear)
+    session.rig.load = 15.0
+    session._let_polls_pass()
+    session.rig.callbacks.on_lengths([0.1, -0.1])
+    time.sleep(0.1)
+    session.rig.coils[PULL2_OK] = True
+    assert judged_within(session, 0.1) == []
+    session.rig.callbacks.on_lengths([0.9, -0.1])
+    assert session.wait(ev.Judged).ok is False
+
+
+def test_without_lengths_a_cable_does_not_pass(session):
+    session.start_production()
+    session.measure(15.0)
+    assert session.wait(ev.Alert).title == "No length values"
+    assert session.wait(ev.Judged).ok is False
+    session.wait(ev.ReadyForCable)
+    assert [row["TD_OVERALL_STATUS"] for row in session.rows()] == ["NG"]
+
+    session.engine.validate_ending()
+    session.measure(15.0)
+    assert "NOT OK" in session.wait(ev.Message).text, "a silent sensor does not prove that bad cables are rejected"
+    session.wait(ev.ReadyForCable)
+
+
+def test_lengths_without_a_second_pull_do_not_count_for_the_next_cable(session):
+    session.start_production()
+    session.engine._timings = replace(FAST, lengths_kept=0.1)
+    session.rig.callbacks.on_lengths([0.1, -0.1])
+    assert "no 2nd pull" in session.wait(ev.Message, is_bad=True).text
+    session.measure(15.0)
+    assert session.wait(ev.Judged).ok is False
+
+
+def test_the_last_second_pull_does_not_count_for_the_next_cable(session):
+    session.start_production()
+    session.good_cable()  # and the PLC still shows it
+    session.rig.callbacks.on_lengths([0.1, -0.1])
+    assert judged_within(session, 0.3) == []
+
+
 def test_limits_are_inclusive(session):
     session.start_production()
     session.measure(20.0, 0.5, -0.5)
@@ -452,12 +522,13 @@ CAMERA_OK, CAMERA_NG, RESULT_OK, RESULT_NG = 0x09, 0x0A, 0x07, 0x08
 
 def test_a_result_the_plc_still_holds_does_not_count_for_the_next_cable(session):
     session.start_production()
+    session._let_polls_pass()
     session.rig.coils.update({CAMERA_NG: True, RESULT_NG: True})
     session.measure(99.0, 0.0, 0.0)
     session.wait(ev.ReadyForCable)
     session._let_polls_pass()  # the next cable is not in place yet
 
-    session.rig.coils.update({CAMERA_NG: False, RESULT_NG: False})  # now it is
+    session.rig.coils.update({CAMERA_NG: False, RESULT_NG: False, PULL2_OK: False})  # now it is
     session._let_polls_pass()
     session.rig.coils.update({CAMERA_OK: True, RESULT_OK: True})
     session.good_cable()
@@ -466,6 +537,7 @@ def test_a_result_the_plc_still_holds_does_not_count_for_the_next_cable(session)
 
 def test_a_camera_that_says_nothing_leaves_the_result_empty(session):
     session.start_production()
+    session._let_polls_pass()
     session.rig.coils.update({CAMERA_NG: True, RESULT_NG: True})
     session.measure(99.0, 0.0, 0.0)
     session.wait(ev.ReadyForCable)
