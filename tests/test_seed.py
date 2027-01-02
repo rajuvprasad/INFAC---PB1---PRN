@@ -7,9 +7,9 @@ import pytest
 import db as settings
 import seed
 from eol_tester import demo
-from eol_tester.config import Config
+from eol_tester.config import Config, PortConfig
 from eol_tester.context import AppContext
-from eol_tester.domain import Model
+from eol_tester.domain import DEVICES, Model
 from eol_tester.session import SessionError, build_engine
 from eol_tester.station_files import StationFiles
 
@@ -22,6 +22,7 @@ def station(db, tmp_path, monkeypatch):
     monkeypatch.setattr(demo, "DEMO_DIR", tmp_path / "demo")
     config = Config(path=tmp_path / "config.ini", database=db.config, machine_id="PB1")
     config.archive_folder_1 = config.archive_folder_2 = str(tmp_path)
+    config.loadcells = [PortConfig(f"COM{number}") for number in range(5, 9)]
     (tmp_path / "station_files").mkdir()
     return AppContext.create(config, StationFiles(tmp_path / "station_files"))
 
@@ -42,7 +43,7 @@ def test_the_part_can_be_tested_and_edited(station):
     part = seed.add_part(station)
     assert seed.still_missing(station, part) == []
     _, setup = start(station)
-    assert setup.model == part and [spec.device for spec in part.specs] == ["L1", "P1", "P2"]
+    assert setup.model == part and [spec.device for spec in part.specs] == list(DEVICES)
     # What Model settings asks for before it saves a part.
     assert part.model_name and part.plc_address and part.label_template
     assert (demo.DEMO_DIR / "cable.png").samefile(part.image_path)
@@ -55,6 +56,27 @@ def test_a_second_run_keeps_what_was_changed(station):
     station.models.update(part, "E1")
     assert seed.add_part(station) == part
     assert station.models.part_numbers() == [part.part_number]
+
+
+def test_a_part_from_before_gets_the_other_specifications(station):
+    """And keeps the limits that were set for it."""
+    fill_station_files(station)
+    part = seed.add_part(station)
+    part.specs = [spec for spec in part.specs if spec.device in ("L1", "P1", "P2")]
+    part.specs[0].normal_max = 80
+    station.models.update(part, "E1")
+    specs = seed.add_part(station).specs
+    assert [spec.device for spec in specs] == list(DEVICES)
+    assert (specs[0].normal_max, specs[1].normal_max) == (80, 25)
+
+
+def test_a_load_cell_without_a_port_is_named(station):
+    fill_station_files(station)
+    station.config.loadcells[1] = station.config.loadcells[3] = PortConfig()
+    part = seed.add_part(station)
+    assert ["No port is set for L2, L4" in problem for problem in seed.still_missing(station, part)] == [True]
+    part.specs = [spec for spec in part.specs if spec.device not in ("L2", "L4")]
+    assert seed.still_missing(station, part) == []
 
 
 def test_what_was_empty_is_filled_in_later(station):

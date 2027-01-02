@@ -62,8 +62,10 @@ You need Python 3.12 or newer with tkinter, and MySQL 8.0.19 or newer. MariaDB d
 5. Fill in the [station files](#station-files).
 
    For a first try on the machine, `python seed.py` adds one part with ALC code `TEST1`, and lists what
-   the station still needs before it can be tested. Its limits are only examples: change them at the
-   top of `seed.py` first. Delete the part in **Model settings** afterwards.
+   the station still needs before it can be tested. It has all eight specifications, L1 to L4 and P1 to
+   P4, and a cable passes only if every one does: take out what the machine does not measure. Its limits
+   are only examples: change them at the top of `seed.py` first. Delete the part in **Model settings**
+   afterwards.
 
 6. Start with `python main.py`. The main menu is a window, the other pages fill the screen; F11
    switches between the two. In **Admin**, set the machine ID and both archive folders; testing stays

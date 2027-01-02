@@ -3,7 +3,7 @@
     python seed.py
 
 Running it again is safe: a part that exists keeps its values, and only what was still empty is
-filled in. Delete the part in Model settings when it is no longer needed.
+filled in, specifications too. Delete the part in Model settings when it is no longer needed.
 """
 
 import sys
@@ -12,7 +12,7 @@ from dataclasses import replace
 from eol_tester import db, demo
 from eol_tester.config import Config
 from eol_tester.context import AppContext
-from eol_tester.domain import LotSettings, Model, SensorLabel, Spec
+from eol_tester.domain import DEVICES, LOAD_DEVICES, LotSettings, Model, SensorLabel, Spec
 from eol_tester.station_files import (
     LOGBOOK_END_TEMPLATE,
     LOGBOOK_START_TEMPLATE,
@@ -22,6 +22,8 @@ from eol_tester.station_files import (
 )
 
 # The PLC program and the label templates are the first free ones in station_files.
+# A cable passes only if every specification does: take out the ones this machine does not measure.
+# Each of L1 to L4 needs its own load cell, and P3 and P4 a length sensor that sends four values.
 PART = Model(
     part_number="TEST-001",
     model_name="Test cable",
@@ -29,8 +31,13 @@ PART = Model(
     specs=[
         # device, description, unit, master limits, normal limits (these decide)
         Spec("L1", "Pull load", "kgf", 9, 26, 10, 25),
+        Spec("L2", "Pull load 2", "kgf", 9, 26, 10, 25),
+        Spec("L3", "Pull load 3", "kgf", 9, 26, 10, 25),
+        Spec("L4", "Pull load 4", "kgf", 9, 26, 10, 25),
         Spec("P1", "Shift conduit", "mm", -1.5, 1.5, -1, 1),
         Spec("P2", "Shift inner", "mm", -1.5, 1.5, -1, 1),
+        Spec("P3", "Select conduit", "mm", -1.5, 1.5, -1, 1),
+        Spec("P4", "Select inner", "mm", -1.5, 1.5, -1, 1),
     ],
     sensors=[SensorLabel("L0", "SENSOR 1 ON", "SENSOR 1 OFF", 90, 110)],
 )
@@ -54,8 +61,13 @@ def add_part(context: AppContext) -> Model:
         demo.draw_cable(picture)
         models.add(replace(PART, plc_address=program, label_template=template, image_path=str(picture)), "seed.py")
     else:
+        measured = {spec.device for spec in saved.specs}
+        specs = saved.specs + [spec for spec in PART.specs if spec.device not in measured]
         full = replace(
-            saved, plc_address=saved.plc_address or program, label_template=saved.label_template or template
+            saved,
+            plc_address=saved.plc_address or program,
+            label_template=saved.label_template or template,
+            specs=sorted(specs, key=lambda spec: DEVICES.index(spec.device)),
         )
         if full != saved:
             models.update(full, "seed.py")
@@ -70,6 +82,13 @@ def still_missing(context: AppContext, part: Model) -> list[str]:
     files, problems = context.files, []
     if not context.config.is_station_ready:
         problems.append("Set the machine ID and both archive folders in Admin")
+    measured = {spec.device for spec in part.specs}
+    ports = zip(LOAD_DEVICES, context.config.loadcells)
+    if missing := [device for device, port in ports if device in measured and not port.is_set]:
+        problems.append(
+            f"No port is set for {', '.join(missing)}: choose it in Port settings, or take the specification"
+            " out in Model settings"
+        )
     templates = {LOGBOOK_START_TEMPLATE, LOGBOOK_END_TEMPLATE, part.label_template} - {"", NO_LABEL}
     if lot := context.models.lot_settings(part.part_number):
         templates.add(lot.template)
