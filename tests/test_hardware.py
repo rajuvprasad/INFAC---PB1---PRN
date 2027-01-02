@@ -4,6 +4,7 @@ import select
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -199,12 +200,18 @@ def test_the_rig_end_to_end(fake_plc, tmp_path):
     assert loads == [("L1", 15.5)]
     assert lengths == [[0.12, -0.34]]
     assert raw == {"L1": b"ID01,+0015.5\r\n", "LVDT": b"ID01,2,+0012,-0034\r\n"}
-    with pytest.raises(RigError, match="L2: no port is set"):
-        rig.request_loads(["L2"])
     rig.close()
     assert errors == []
     cell.close()
     lvdt.close()
+
+
+def test_a_load_cell_without_a_port_does_not_keep_the_others_from_being_read(tmp_path):
+    asked = []
+    rig = SerialRig(Config(path=tmp_path / "config.ini"))
+    rig._cells = {device: SimpleNamespace(write=lambda _, device=device: asked.append(device)) for device in ("L1", "L4")}
+    rig.request_loads(["L1", "L3", "L4"])
+    assert asked == ["L1", "L4"]
 
 
 def test_missing_ports_are_named(tmp_path):

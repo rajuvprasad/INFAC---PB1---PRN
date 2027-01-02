@@ -51,10 +51,10 @@ class SerialRig:
             raise
 
     def request_loads(self, devices: list[str]) -> None:
+        """A load cell without a port stays silent: the log in the terminal shows that nothing came."""
         for device in devices:
-            if device not in self._cells:
-                raise RigError(f"{device}: no port is set for this load cell. See Port Settings.")
-            self._cells[device].write(LOAD_REQUEST)
+            if device in self._cells:
+                self._cells[device].write(LOAD_REQUEST)
 
     def read_coils(self, addresses: list[int]) -> list[bool]:
         return [self._plc.read_coil(address) for address in addresses]

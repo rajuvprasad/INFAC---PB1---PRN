@@ -120,6 +120,12 @@ def begin_testing(app, alc_code="A1"):
     return screen
 
 
+def scan_results(screen):
+    """What the list of today's good cables says about their labels."""
+    tree = screen._cables.tree
+    return [tree.set(row, "TD_BARCODE_SCAN_RESULT") for row in tree.get_children()]
+
+
 def test_a_whole_session(app, dialogs, tmp_path):
     screen = begin_testing(app)
     cables = (  # good, what is scanned
@@ -138,7 +144,7 @@ def test_a_whole_session(app, dialogs, tmp_path):
         wait_until(app, lambda n=number: screen.ready_count >= n)
 
     wait_until(app, lambda: screen._lamps["CAMERA"].cget("text") == "CAMERA\nPASS")  # the PLC's own camera
-    assert "Scan OK 3   Scan NG 1" in screen._totals.text
+    assert scan_results(screen) == [SCAN_OK, SCAN_OK, SCAN_NG, SCAN_OK]  # the newest on top
     assert screen._lot_count.cget("text") == "1 / 3"
     app.show_home()
     assert isinstance(app._screen, home.HomeScreen)
@@ -166,7 +172,7 @@ def test_starting_the_machine_on_the_screen(app, dialogs):
         assert screen._start.instate(["disabled"])
         screen._simulate_scan(screen._last_trace_code)
         wait_until(app, lambda n=number: screen.ready_count >= n)
-    assert "Scan OK 2" in screen._totals.text
+    assert scan_results(screen) == [SCAN_OK] * 2
     assert not int(screen._start.cget("takefocus"))  # the Enter of a scanner cannot start the machine
     app.show_home()
 
@@ -367,7 +373,7 @@ def test_a_part_without_sensor_labels_can_be_saved_and_tested(app, dialogs, tmp_
     wait_until(app, lambda: not screen._scan.instate(["disabled"]))
     screen._simulate_scan(screen._last_trace_code)
     wait_until(app, lambda: screen.ready_count == 1)
-    assert "Scan OK 1" in screen._totals.text
+    assert scan_results(screen) == [SCAN_OK]
     app.show_home()
 
 

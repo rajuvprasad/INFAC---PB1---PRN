@@ -11,7 +11,7 @@ from typing import Any
 
 from .. import engine as events
 from ..data.actions import LOGIN, REFUSED
-from ..data.tests import SCAN_MISSING, SCAN_NG, SCAN_OK
+from ..data.tests import SCAN_MISSING, SCAN_NG
 from ..domain import DEVICES, LENGTH_DEVICES, LOAD_DEVICES, CameraResult, Spec, SpecResult
 from ..engine import Cameras, SessionSetup, TestEngine
 from ..hardware.rig import RigError
@@ -26,12 +26,12 @@ from .camera_view import CameraPopup, CameraView
 from .chart import SURFACE as CHART_SURFACE
 from .chart import HourChart, LineChart
 from .part_picture import PartPicture
-from .widgets import EDGE, AlertBar, Card, Column, Lamp, ScanEntry, Table, Totals, confirm
+from .widgets import EDGE, AlertBar, Card, Column, Lamp, ScanEntry, Table, confirm
 
 SCAN_LIMIT_MS = 1500  # a label scan is taken as complete this long after it began
 SPEC_SIZES = range(22, 9, -1)  # of the text in the table of the limits, the best first
 SPEC_ROWS = len(DEVICES)  # the most a part can have: there is always room for them
-SPEC_SHARE = 0.76  # of the height that the table of the limits has together with the list of cables
+SPEC_SHARE = 0.7  # of the height that the table of the limits has together with the list of cables
 NEXT_MODEL = "CLICK HERE TO MOVE TO NEXT MODEL"
 
 # Lamp -> (name of the OK coil, name of the NG coil)
@@ -147,7 +147,7 @@ class TestScreen(Screen):
 
     def _build_results(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(3, weight=1)  # gives way first, so that the codes below stay in view
+        parent.rowconfigure(2, weight=1)  # gives way first, so that the codes below stay in view
         self._spec_table = Table(
             parent,
             [
@@ -216,9 +216,6 @@ class TestScreen(Screen):
             self._lot_values[name] = ttk.Label(lot, text="–", style="Card.Bold.TLabel")
             self._lot_values[name].grid(row=row, column=column + 1, columnspan=3 if row else 1, sticky="w")
 
-        self._totals = Totals(parent)
-        self._totals.grid(row=2, column=0, sticky="w", pady=6)
-        self._show_totals([])
         self._cables = Table(
             parent,
             [Column("TD_LOT_NUMBER", "LOT NO.", 75)]
@@ -233,8 +230,8 @@ class TestScreen(Screen):
             style="Compact.Treeview",
             empty="The good cables of today appear here.",
         )
-        self._cables.grid(row=3, column=0, sticky="nsew")
-        self._build_codes(parent).grid(row=4, column=0, sticky="ew", pady=(6, 0))
+        self._cables.grid(row=2, column=0, sticky="nsew", pady=(6, 0))
+        self._build_codes(parent).grid(row=3, column=0, sticky="ew", pady=(6, 0))
 
     def _build_codes(self, parent: ttk.Frame) -> ttk.Frame:
         """The way from part to part, in the order and the colours of EOL_TESTER."""
@@ -455,9 +452,8 @@ class TestScreen(Screen):
         for view in self._views.values():
             view.set_picture_height(picture)
         for other in parent.grid_slaves():
-            if other not in (table, self._cables):
-                above, below = _pair(other.grid_info()["pady"])
-                room -= other.winfo_reqheight() + above + below
+            above, below = _pair(other.grid_info()["pady"])
+            room -= above + below + (0 if other in (table, self._cables) else other.winfo_reqheight())
         head_font = font.nametofont("EolBold", self)
         family = head_font.actual("family")
         least = font.Font(self, font=(family, SPEC_SIZES[-1], "bold")).metrics("linespace") + SPEC_SIZES[-1] // 2
@@ -508,16 +504,6 @@ class TestScreen(Screen):
             rows, tags=lambda index, _: ("band",) if (len(rows) - 1 - index) // 5 % 2 == 0 else ()
         )
         self._hour_chart.show(Counter(row["TD_DATETIME"].hour for row in rows))
-        scans = [row["TD_BARCODE_SCAN_RESULT"] for row in rows]
-        self._show_totals(scans)
-
-    def _show_totals(self, scans: list[str | None]) -> None:
-        self._totals.show(
-            ("Good today", len(scans), theme.INK),
-            ("Scan OK", scans.count(SCAN_OK), theme.GOOD),
-            ("Scan NG", scans.count(SCAN_NG), theme.BAD),
-            ("Not scanned (***)", scans.count(SCAN_MISSING), theme.WARNING),
-        )
 
     def _show_machine(self, status: events.MachineStatus) -> None:
         for name, (ok, ng) in LAMPS.items():

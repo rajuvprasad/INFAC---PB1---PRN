@@ -57,7 +57,6 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 - **Table at the top right**: the limits of the part, and the values and results of the last cable. Green lines passed, red lines failed. *Unreadable* means that a sensor sent no usable value; the cable is then NG. The reason is in the terminal window the application was started from, which shows a log after every test.
 - **CAMERA 1** and **CAMERA 2**: see *Camera checks*.
 - **Current lot**: how many good cables are in the lot, and its first and last code.
-- **Boxes under the lot**: how many good cables there are today, and how many of their labels were scanned as OK, as NG, or not at all.
 - **Table at the bottom right**: today's good cables of this part, the newest on top. The colour changes every five cables.
 
 ## Lots
