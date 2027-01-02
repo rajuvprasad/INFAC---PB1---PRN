@@ -28,15 +28,18 @@ def parse_load(line: str) -> float | None:
 def parse_lengths(line: str) -> list[float] | None:
     """'ID01,2,+0012,-0034' -> [0.12, -0.34], in mm.
 
-    The second field is the number of values, 2 or 4; they arrive in hundredths
+    The second field is the number of values, 2 or 4, also written as 02; they arrive in hundredths
     of a millimetre. The last value is five characters long and may be followed
     by other characters. A value that cannot be read becomes NaN, which fails
     the cable, rather than 0, which could pass it.
     """
     fields = line.split(",")
-    if len(fields) < 2 or fields[1].strip() not in ("2", "4"):
+    try:
+        count = int(fields[1])
+    except (IndexError, ValueError):
         return None
-    count = int(fields[1])
+    if count not in (2, 4):
+        return None
     values = fields[2 : 2 + count]
     values += [""] * (count - len(values))
     values[-1] = values[-1][:5]

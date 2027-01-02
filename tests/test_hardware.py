@@ -30,6 +30,13 @@ def test_length_frames():
     assert parse_lengths("noise") is None
 
 
+def test_the_frames_of_machine_at9():
+    """As they stood in its log: the count is written as 02, and control characters surround the text."""
+    assert parse_lengths("\x0501,02,+0015,+0097\x038@") == [0.15, 0.97]
+    assert parse_lengths("\x0501,04,+0015,-0097,+0100,-0001\x038@") == [0.15, -0.97, 1.0, -0.01]
+    assert parse_load("ID001,+00010.6") == 10.6
+
+
 def test_unreadable_lengths_are_not_zero():
     values = parse_lengths("ID01,2,+0012,?????")
     assert values[0] == 0.12 and math.isnan(values[1])
