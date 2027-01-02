@@ -8,12 +8,14 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from eol_tester.domain import DEVICES, Spec, SpecResult
+from eol_tester.domain import DEVICES, SensorLabel, Spec, SpecResult
+from eol_tester.engine import MachineStatus, RigFault
+from eol_tester.station_files import StatusAddresses
 from eol_tester.ui import pictures, theme
 from eol_tester.ui.chart import HourChart, LineChart, _curve
 from eol_tester.ui.manual import ManualScreen
 from eol_tester.ui.test_console import TestScreen
-from eol_tester.ui.widgets import Column, DateField, Table, Totals
+from eol_tester.ui.widgets import Column, DateField, Lamp, Table, Totals
 from eol_tester.ui.work_data import WorkDataScreen
 
 from .test_ui import app, dialogs  # noqa: F401 - the fixtures
@@ -116,6 +118,51 @@ def test_all_limits_and_results_are_in_view(app, size, count):
         assert x + width <= table.tree.winfo_width() and y + height <= table.tree.winfo_height()
     for widget in (screen._next, screen._alc, screen._employee):
         assert widget.winfo_rooty() + widget.winfo_height() <= screen.winfo_rooty() + screen.winfo_height()
+
+
+@pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))
+def test_the_status_labels_stay_where_they_are(app, size):
+    """When an alert comes and goes, as it does when the PLC misses a question."""
+    app.geometry(size)
+    app.show(TestScreen)
+    app.update()
+    screen = app._screen
+
+    def places():
+        app.update()
+        lamps, charts = screen._lamps.values(), (screen._load_chart, screen._length_chart, screen._hour_chart)
+        return [(widget.winfo_rooty(), widget.winfo_height()) for widget in (*lamps, *charts)]
+
+    before, picture = places(), screen._picture.winfo_height()
+    for text in ("No answer", "No answer from the PLC. " * 8):
+        screen._handle(RigFault(text, "plc"))
+        assert places() == before and screen._alerts.winfo_ismapped()
+        # A long one can take all of the picture's space in a small window, but it is there to be read.
+        assert screen._alerts.winfo_height() == screen._alerts.winfo_reqheight() < screen._alerts.master.winfo_height()
+        assert screen._picture.winfo_height() < picture or not screen._picture.winfo_ismapped()
+        screen._handle(RigFault("", "plc"))
+        assert places() == before and screen._picture.winfo_height() == picture
+
+
+def test_the_status_labels_are_only_drawn_when_they_change(app, monkeypatch):
+    app.show(TestScreen)
+    screen, drawn = app._screen, []
+    screen._setup = SimpleNamespace(model=SimpleNamespace(sensors=[SensorLabel("L0", "ON", "OFF", 90, 110)]))
+    configure = Lamp.configure
+    monkeypatch.setattr(Lamp, "configure", lambda lamp, **options: (drawn.append(lamp), configure(lamp, **options)))
+    monkeypatch.setattr(screen._picture, "set_labels", lambda *_: drawn.append("sensors"))
+    coils = dict.fromkeys(StatusAddresses.__dataclass_fields__, False)
+
+    def show(sensor, **on):
+        drawn.clear()
+        screen._handle(MachineStatus({**coils, **on}, "ON", {"L0": sensor}))
+        return drawn
+
+    show(False, auto=True, home=True)
+    assert show(False, auto=True, home=True) == []
+    assert show(True, auto=True) == [screen._lamps["HOME"], "sensors"]
+    assert screen._lamps["AUTO"].cget("background") == theme.GOOD
+    assert screen._lamps["HOME"].cget("background") == theme.IDLE
 
 
 def test_the_boxes_for_the_codes_say_what_they_are_for(app):

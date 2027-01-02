@@ -245,9 +245,10 @@ class Lamp(tk.Label):
         )  # fmt: skip
 
     def set(self, colour: str, text: str | None = None) -> None:
-        self.configure(background=colour)
-        if text is not None:
-            self.configure(text=text)
+        """The state arrives several times a second: draw only what has changed."""
+        text = self.cget("text") if text is None else text
+        if (colour, text) != (self.cget("background"), self.cget("text")):
+            self.configure(background=colour, text=text)
 
 
 class Totals(ttk.Frame):

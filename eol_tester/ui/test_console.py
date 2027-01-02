@@ -71,6 +71,7 @@ class TestScreen(Screen):
         self._streams: dict[str, Any] = {}  # cam1, cam2 -> its live picture, until a session has the camera
         self._checks: list[tuple[str, str]] = []  # CAM1 or CAM2, and what it checks on this part
         self._cameras_are_ahead = False  # they look at the next cable already
+        self._sensors: dict[str, bool] = {}  # of the fixture, as the picture shows them
         self._popup: tk.Toplevel | None = None
 
         self.columnconfigure(0, weight=11, uniform="half")
@@ -104,21 +105,27 @@ class TestScreen(Screen):
 
     def _build_machine(self, parent: ttk.Frame) -> None:
         parent.columnconfigure(0, weight=1)
-        parent.rowconfigure(2, weight=4)
-        parent.rowconfigure(4, weight=5)
-        # The alert takes its space from the picture and charts, so nothing else moves.
-        self._alerts = AlertBar(parent)
+        parent.rowconfigure(0, weight=4)
+        parent.rowconfigure(2, weight=5)
+        # The alert takes its space from the picture alone: the lamps and charts below must not move
+        # each time one comes or goes. So this part has a height of its own, whatever it contains.
+        top = ttk.Frame(parent)
+        top.grid(row=0, column=0, sticky="nsew")
+        top.columnconfigure(0, weight=1)
+        top.rowconfigure(2, weight=1)
+        self._alerts = AlertBar(top)
         self._alerts.grid(row=0, column=0, sticky="ew", pady=(0, 6))
         self._alerts.grid_remove()
-        self._part_name = ttk.Label(parent, text="No part yet", style="Heading.TLabel", anchor="center")
+        self._part_name = ttk.Label(top, text="No part yet", style="Heading.TLabel", anchor="center")
         self._part_name.grid(row=1, column=0, sticky="ew", pady=(0, 6))
-        self._picture = PartPicture(parent)
-        self._picture.configure(height=110)  # and more if there is room
+        self._picture = PartPicture(top)
         self._picture.grid(row=2, column=0, sticky="nsew")
         self._picture.set_note("The picture of the part appears here.")
+        top.grid_propagate(False)
+        top.configure(height=self._part_name.winfo_reqheight() + 6 + 112)  # and more if there is room
 
         lamps = ttk.Frame(parent)
-        lamps.grid(row=3, column=0, sticky="ew", pady=8)
+        lamps.grid(row=1, column=0, sticky="ew", pady=8)
         self._lamps: dict[str, Lamp] = {}
         for column, name in enumerate([*LAMPS, "CAMERA"]):
             lamps.columnconfigure(column, weight=1, uniform="lamp")
@@ -127,7 +134,7 @@ class TestScreen(Screen):
             self._lamps[name] = lamp
 
         charts = tk.Frame(parent, background=CHART_SURFACE, highlightthickness=1, highlightbackground=theme.LINE)
-        charts.grid(row=4, column=0, sticky="nsew")
+        charts.grid(row=2, column=0, sticky="nsew")
         charts.columnconfigure(0, weight=1)
         self._load_chart = LineChart(charts, "LOAD - GRAPH", LOAD_DEVICES, empty=(0, 100))
         self._length_chart = LineChart(charts, "LENGTH - GRAPH", LENGTH_DEVICES, empty=(-5, 5))
@@ -259,7 +266,7 @@ class TestScreen(Screen):
 
     def _build_simulator(self, parent: ttk.Frame) -> None:
         box = ttk.Frame(parent)
-        box.grid(row=6, column=0, sticky="ew", pady=(6, 0))
+        box.grid(row=3, column=0, sticky="ew", pady=(6, 0))
         ttk.Label(box, text="Simulate:", style="Bold.TLabel").pack(side="left")
         for text, command in (
             ("Good cable", lambda: self._simulate(good=True)),
@@ -518,7 +525,8 @@ class TestScreen(Screen):
             self._lamps[name].set(theme.GOOD if on else theme.BAD if bad else theme.IDLE)
         if not self._checks:  # the camera of the PLC counts only where ours check nothing
             self._show_camera_lamp(status.camera)
-        if status.sensors:
+        if status.sensors != self._sensors:  # it arrives several times a second: draw only what is new
+            self._sensors = status.sensors
             self._picture.set_labels(self._setup.model.sensors, status.sensors)
 
     def _show_camera_lamp(self, state: str) -> None:
