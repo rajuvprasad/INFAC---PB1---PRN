@@ -143,7 +143,7 @@ class Timings:
     scan_finish: float = 3.0  # and then for the rest of the scan
     alert_pulse: float = 5.0
     start_press: float = 0.5  # how long START on the screen holds the machine's start button
-    start_taken: float = 3.0  # the machine leaves home within this time, or it did not start
+    start_taken: float = 6.0  # the machine shows a sign of it within this time, or it did not start
     button_poll: float = 0.05
     button_retry: float = 1.0  # after the push button could not be read
     press_again: float = 3.0  # a second press sooner than this is the same start
@@ -234,6 +234,8 @@ class _PlcCycle:
 
     started: bool = False  # the previous cable's result is gone
     is_clear: bool = False  # and so is its 2nd pull
+    is_pull1_clear: bool = False  # and its 1st
+    is_pulling: bool = False  # the 1st pull is done; not every PLC switches HOME off
     camera: str = ""
     pulled_at: float = math.inf  # when the 2nd pull was seen to be over
     finished: threading.Event = field(default_factory=threading.Event)
@@ -374,7 +376,7 @@ class TestEngine:
 
     def _add_load(self, device: str, value: float) -> None:
         self._readings.add_load(device, value)
-        self.log.load(device)
+        self.log.load(device, value)
 
     def _set_lengths(self, values: list[float]) -> None:
         self.log.lengths(values)
@@ -394,6 +396,7 @@ class TestEngine:
             and not self._stop.is_set()
             and not (self._start_press and self._start_press.is_alive())
             and not self._is_moving
+            and not self._plc.is_pulling
             and not self._plc.is_pulled
             and not self._readings.has_lengths
         )
@@ -495,6 +498,9 @@ class TestEngine:
             self._emit(MachineStatus(coils, camera, inputs))
             if cycle.started and has_result:
                 cycle.finished.set()
+            has_pull1 = coils["pull1_ok"] or coils["pull1_ng"]
+            cycle.is_pull1_clear = cycle.is_pull1_clear or not has_pull1
+            cycle.is_pulling = cycle.is_pull1_clear and has_pull1
             is_pulled = coils["pull2_ok"] or coils["pull2_ng"] or has_result
             if not is_pulled:
                 cycle.is_clear = True
@@ -538,7 +544,7 @@ class TestEngine:
             self._release_start()
         if is_pressed and was_at_home and not self._has_started():
             self._emit(Message("The machine did not start - check it and press START again", is_bad=True))
-            self.log.show(f"none - the machine did not leave HOME within {self._timings.start_taken:g} s of START")
+            self.log.show(f"none - the machine did not start within {self._timings.start_taken:g} s of START")
 
     def _release_start(self) -> str:
         """Returns what went wrong, if anything."""
@@ -552,7 +558,8 @@ class TestEngine:
     def _has_started(self) -> bool:
         deadline = time.monotonic() + self._timings.start_taken
         while time.monotonic() < deadline and not self._stop.wait(0.02):
-            if self._is_moving or self._plc.is_pulled or self._readings.has_lengths:
+            cycle = self._plc
+            if self._is_moving or cycle.is_pulling or cycle.is_pulled or self._readings.has_lengths:
                 return True
         return self._stop.is_set()
 
@@ -619,7 +626,7 @@ class TestEngine:
                 # certain which cable was in it: the next press takes new pictures.
                 was_early = earlier.early and self._finishing is None
                 long_ago = time.monotonic() - earlier.begun >= self._timings.press_again
-                if not (self._at_home and (was_early or long_ago)):
+                if self._plc.is_pulling or not (self._at_home and (was_early or long_ago)):
                     return  # the test it started is still running
         self._begin_camera_check(at_start=True)
 
@@ -773,6 +780,7 @@ class TestEngine:
             return (
                 not self._needs_lengths
                 or lengths_at >= pulled_at - self._timings.pull_notice
+                or (self._readings.has_lengths and self._plc.finished.is_set())  # no more will come
                 or now - pulled_at >= self._timings.lengths_wait
             )
         if self._readings.has_lengths and now - lengths_at >= self._timings.lengths_kept:

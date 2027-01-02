@@ -65,6 +65,7 @@ class CableLog:
             self._bytes: dict[str, int] = {}
             self._tails: dict[str, bytes] = {}
             self._values: dict[str, int] = {}
+            self._peaks: dict[str, tuple[float, str]] = {}
             self._has_begun = False
 
     # ----- while the cable is tested -----
@@ -87,9 +88,11 @@ class CableLog:
             self._bytes[device] = self._bytes.get(device, 0) + len(data)
             self._tails[device] = (self._tails.get(device, b"") + data)[-SHOWN_BYTES:]
 
-    def load(self, device: str) -> None:
+    def load(self, device: str, value: float) -> None:
         with self._lock:
             self._values[device] = self._values.get(device, 0) + 1
+            if value > self._peaks.get(device, (0.0, ""))[0]:
+                self._peaks[device] = value, f"{datetime.now():%H:%M:%S}"
 
     def lengths(self, values: list[float]) -> None:
         with self._lock:
@@ -138,6 +141,8 @@ class CableLog:
     def _heard(self, device: str) -> str:
         port = f" ({self._ports[device]})" if device in self._ports else ""
         count = self._values.get(device, 0)
+        if device in self._peaks:
+            port += ", highest {:g} at {}".format(*self._peaks[device])
         if device not in self._bytes:
             return f"{count} values{port}" if count else f"NOTHING RECEIVED{port}"
         text = f"{self._bytes[device]} bytes, {count} values{port}, last: {self._tails[device]!r}"

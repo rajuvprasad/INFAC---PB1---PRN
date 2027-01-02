@@ -48,7 +48,7 @@ If good cables keep failing, tell the Line Supervisor. The part may have to be t
 ![The test screen](manual_test.png)
 
 - **Message bar**, at the top: what to do next. It turns green for PASS and red for NG.
-- **START**, at the top right: starts the machine, like its own start button. **Keep your hands out of the machine before you click it.** It is grey while the machine is away from its home position, and until the last cable is finished.
+- **START**, at the top right: starts the machine, like its own start button. **Keep your hands out of the machine before you click it.** It is grey while the machine moves or pulls, and until the last cable is finished.
 - **Red bar** above the picture: a problem, and the time it happened. Read it, then click **Dismiss**. If there are more, their number is beside the button, and the next one appears. A problem with the machine disappears by itself when it is over.
 - **Labels on the picture**: what the cameras check on this part. Grey is not checked yet, green is PASS, red is NG, and orange is ERROR or NO CABLE. For a part that no camera checks, they are the sensors of the fixture, if it has any: blue is on, orange is off.
 - **Status boxes** under the picture: green is OK, red is NG, blue is waiting. The camera box shows the result of camera 1 and 2 together: blue *ON* until the cable is checked, orange for ERROR or NO CABLE. Only for a part that they do not check, it is about the camera that is connected to the PLC: grey when that camera is off, and orange when it reports OK and NG at the same time.

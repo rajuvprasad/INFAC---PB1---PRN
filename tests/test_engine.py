@@ -268,6 +268,35 @@ def test_start_presses_the_button_of_the_machine_and_lets_go(startable):
     until(lambda: engine.can_start)
 
 
+def test_a_machine_that_keeps_home_on_has_started_all_the_same(startable):
+    """As AT9 does. Another START would cut into the pull."""
+    engine = startable.engine
+    startable.start_production()
+    until(lambda: engine.can_start and engine._plc.is_pull1_clear)
+    engine._timings = replace(FAST, start_taken=0.5)
+    engine.press_start()
+    time.sleep(0.1)
+    startable.rig.coils[PULL1_OK] = True
+    until(lambda: not engine._start_press.is_alive())
+    startable._let_polls_pass()
+    assert not any(isinstance(event, ev.Message) and event.is_bad for event in list(startable.events.queue))
+    assert not engine.can_start
+    startable.rig.callbacks.on_lengths([0.15, 0.97])
+    startable.rig.coils.update({PULL2_OK: True, 0x07: True})
+    startable.wait(ev.ReadyForCable)
+    assert engine.can_start, "also while the PLC still shows the last cable"
+
+
+def test_after_the_plcs_result_no_more_lengths_are_awaited(session):
+    session.start_production()
+    session.engine._timings = replace(FAST, pull_notice=0.0, lengths_wait=30.0)
+    until(lambda: session.engine._plc.is_clear)
+    session.rig.callbacks.on_lengths([0.1, -0.1])
+    time.sleep(0.05)
+    session.rig.coils.update({PULL2_OK: True, 0x07: True})
+    session.wait(ev.Judged)
+
+
 def test_start_waits_until_the_last_cable_is_finished(startable):
     startable.start_production()
     until(lambda: startable.engine.can_start)
@@ -286,7 +315,7 @@ def test_the_operator_is_told_that_the_machine_did_not_start(startable):
     assert "did not start" in startable.wait(ev.Message, is_bad=True).text
     until(lambda: startable.terminal)
     assert "START clicked, M000C switched on" in startable.terminal[0]
-    assert "did not leave HOME" in startable.terminal[0]
+    assert "the machine did not start within 0.1 s" in startable.terminal[0]
     until(lambda: startable.engine.can_start)
 
 
@@ -442,6 +471,7 @@ def test_every_verdict_is_explained_in_the_terminal(session):
     assert "part CBL-1  machine PB1" in good and "VERDICT: PASS" in good
     assert "PLC: 2nd PULL OK on" in good and "2nd PULL OK  M0005  ON" in good
     assert "length sensor: P1 0.10, P2 -0.10" in good
+    assert ", highest 15 at " in good and ", highest 5 at " in bad
     assert r"1 values, last: b'ID01,2,+0010,-0010\r\n'" in good
     assert "VERDICT: NG" in bad and "ID01" not in bad, "only what belongs to this cable"
     assert [line.split()[-1] for line in bad.splitlines() if "limits" in line] == ["NG", "OK", "OK"]
