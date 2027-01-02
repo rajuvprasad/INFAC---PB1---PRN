@@ -48,6 +48,15 @@ def _photo(root: tk.Misc, name: str, image: Image.Image) -> str:
     return name
 
 
+def add_row_lines(root: tk.Misc, style_name: str, line: str) -> None:
+    """A line below every row of a table, and none between its columns."""
+    style, element = ttk.Style(root), f"{style_name}.line"
+    # As high as the line and without transparency: ttk repeats it over the row, which takes time.
+    style.element_create(element, "image", _photo(root, element, Image.new("RGB", (400, 1), line)), sticky="we")
+    row = ("Treeitem.row", {"sticky": "nswe"})
+    style.layout(f"{style_name}.Row", [row, (element, {"side": "bottom", "sticky": "we"})])
+
+
 def add_grid(root: tk.Misc, style_name: str) -> None:
     """Lets the rows and the headings of a table show the lines that draw_grid() makes for them.
 

@@ -139,6 +139,7 @@ def setup(root: tk.Tk) -> None:
     style.map("Treeview.Heading", background=[("active", HEAD)])
     style.configure("Compact.Treeview", rowheight=26)
     style.configure("Compact.Treeview.Heading", padding=(4, 5))
+    shapes.add_row_lines(root, "Compact.Treeview", line=GRID)
     style.configure("Spec.Treeview", rowheight=28, bordercolor=GRID)
     style.configure("Spec.Treeview.Heading", padding=(4, 5), font="EolBold", foreground=INK)
     shapes.add_grid(root, "Spec.Treeview")

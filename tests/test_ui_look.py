@@ -127,6 +127,18 @@ def test_the_grid_of_the_limits_comes_with_the_data(app):
     assert not any(tree.heading(column.key, "image") for column in table.columns)
 
 
+def test_the_list_of_cables_has_lines_between_its_rows_only(app):
+    app.show(TestScreen)
+    table = app._screen._cables
+    table.show([{"TD_LOT_NUMBER": f"{number:07}", "TD_OVERALL_STATUS": "OK"} for number in (2, 1)])
+    app.update()
+    style = ttk.Style(app)
+    (_, _), (line, place) = style.layout(f"{table.tree.cget('style')}.Row")
+    assert line == "Compact.Treeview.line" and place["side"] == "bottom"
+    assert app.tk.call("image", "height", line) == 1
+    assert not any(table.tree.heading(column.key, "image") for column in table.columns)
+
+
 @pytest.mark.parametrize("size", ("1500x840+0+0", "1180x700+0+0"))
 @pytest.mark.parametrize("count", (1, 3, 6, 8))
 def test_all_limits_and_results_are_in_view(app, size, count):
